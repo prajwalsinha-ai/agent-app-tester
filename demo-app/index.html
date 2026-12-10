@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Chat App</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; font-size: 1rem; }
+  header { background: #1a73e8; color: #fff; padding: 12px 16px; }
+  header h1 { margin: 0; font-size: 1.25rem; }
+  /* Bug 1: fixed 900px banner, wider than any phone viewport. */
+  .banner { width: 900px; background: #fbbc04; padding: 10px 16px; font-weight: bold; }
+  nav { display: flex; white-space: nowrap; overflow: visible; background: #eee;
+        padding: 8px 0; }
+  /* Bug 2: nav links never wrap, so the row runs past small screens. */
+  nav a { padding: 8px 18px; text-decoration: none; color: #111; }
+  main { padding: 16px; }
+  /* Bug 3: card with a fixed height and hidden overflow. At 200% text
+     the message is cut off and cannot be read. */
+  .card { height: 60px; overflow: hidden; border: 1px solid #ccc;
+          border-radius: 8px; padding: 10px; margin-bottom: 16px; }
+  .card p { margin: 0; font-size: 1rem; line-height: 1.4; }
+  /* Bug 4: a long unbroken token with no wrapping, wider than the screen. */
+  .token { font-family: monospace; background: #f1f3f4; padding: 8px;
+           margin-bottom: 16px; }
+  .composer { display: flex; gap: 8px; align-items: center; }
+  .composer input { flex: 1; min-width: 0; padding: 10px; font-size: 1rem; }
+  /* Bug 5: the send button sits in a fixed-width row that overflows a
+     375px screen, so on an iPhone SE you cannot send a message. */
+  .composer .send-row { width: 420px; display: flex; gap: 8px; }
+  .composer button { padding: 10px 20px; font-size: 1rem; }
+  /* Bug 6: a 24px icon button, far below the 44px tap-target minimum. */
+  .icon-btn { width: 24px; height: 24px; padding: 0; font-size: 14px;
+              line-height: 1; margin-top: 16px; }
+  footer { padding: 16px; color: #666; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<header><h1>Demo Chat</h1></header>
+<div class="banner">Welcome back! Your free trial ends in 3 days, upgrade now for unlimited chats.</div>
+<nav>
+  <a href="#">Chats</a><a href="#">Calls</a><a href="#">Contacts</a>
+  <a href="#">Settings</a><a href="#">Archived messages</a><a href="#">Help centre</a>
+</nav>
+<main>
+  <div class="card">
+    <p>This is a long message from your friend about the weekend plan. We are
+    meeting at the station at ten, bringing snacks, and the tickets are already
+    booked, so do not be late or the train will leave without us.</p>
+  </div>
+  <div class="token">sk-live-9f2c41a8b7d3e6f5a4c9b8d7e6f5a4c9b8d7e6f5a4c9b8d7e6f5a4c9b8d7e6</div>
+  <div class="composer">
+    <input type="text" placeholder="Write a message" aria-label="Write a message">
+    <div class="send-row">
+      <button>Attach</button>
+      <button>Send</button>
+    </div>
+  </div>
+  <button class="icon-btn" aria-label="More options">⋯</button>
+</main>
+<footer>Demo app with deliberate layout bugs for agent-app-tester.</footer>
+</body>
+</html>

@@ -121,6 +121,87 @@ def test_cli_test_exit_code_blocker(tmp_path):
     assert code == 1  # demo page has a blocker
 
 
+def write_run(tmp_path, name, findings_by_persona):
+    run_dir = tmp_path / name
+    run_dir.mkdir()
+    payload = {"run_id": name, "url": DEMO_URL,
+               "personas": [{"persona": p, "findings": fs}
+                            for p, fs in findings_by_persona.items()]}
+    (run_dir / "findings.json").write_text(
+        json.dumps(payload), encoding="utf-8")
+    return run_dir
+
+
+def finding(type_, detail, severity="major"):
+    return {"type": type_, "severity": severity, "detail": detail,
+            "element": "div", "px": 0}
+
+
+def test_compare_counts_added_fixed_unchanged(tmp_path):
+    old = write_run(tmp_path, "run1", {
+        "anna": [finding("horizontal-overflow", "Page is 50px wider"),
+                 finding("clipped-text", "card clips its content")],
+        "malik": [finding("small-tap-target", "button is 24x24px",
+                          severity="minor")]})
+    new = write_run(tmp_path, "run2", {
+        "anna": [finding("horizontal-overflow", "Page is 50px wider"),
+                 finding("element-overflow", "banner sticks out by 60px")],
+        "malik": [finding("small-tap-target", "button is 24x24px",
+                          severity="minor")]})
+    diff = tester.compare_runs(tester.load_run(old), tester.load_run(new))
+    assert [f["type"] for f in diff["anna"]["unchanged"]] == [
+        "horizontal-overflow"]
+    assert [f["type"] for f in diff["anna"]["added"]] == ["element-overflow"]
+    assert [f["type"] for f in diff["anna"]["fixed"]] == ["clipped-text"]
+    assert not diff["malik"]["added"] and not diff["malik"]["fixed"]
+    assert len(diff["malik"]["unchanged"]) == 1
+
+
+def test_compare_persona_only_in_one_run(tmp_path):
+    old = write_run(tmp_path, "run1", {
+        "anna": [finding("horizontal-overflow", "Page is 50px wider")]})
+    new = write_run(tmp_path, "run2", {
+        "anna": [],
+        "jonas": [finding("small-tap-target", "button is 24x24px",
+                          severity="minor")]})
+    diff = tester.compare_runs(tester.load_run(old), tester.load_run(new))
+    assert len(diff["anna"]["fixed"]) == 1
+    assert len(diff["jonas"]["added"]) == 1
+
+
+def test_cli_compare_two_recorded_runs(tmp_path, capsys):
+    run1 = tmp_path / "run1"
+    run2 = tmp_path / "run2"
+    tester.main(["test", DEMO_URL, "--personas", "anna",
+                 "--out", str(run1)])
+    clean = tmp_path / "clean.html"
+    clean.write_text(CLEAN_HTML, encoding="utf-8")
+    tester.main(["test", clean.as_uri(), "--personas", "anna",
+                 "--out", str(run2)])
+    assert tester.main(["compare", str(run1), str(run2)]) == 0
+    out = capsys.readouterr().out
+    assert "anna:" in out
+    assert "0 added" in out
+    assert "fixed" in out
+    assert "Fixed:" in out
+
+
+def test_cli_compare_same_run_no_changes(tmp_path, capsys):
+    run1 = tmp_path / "run1"
+    tester.main(["test", DEMO_URL, "--personas", "anna",
+                 "--out", str(run1)])
+    assert tester.main(["compare", str(run1), str(run1)]) == 0
+    out = capsys.readouterr().out
+    assert "0 added, 0 fixed" in out
+    assert "Added:" not in out and "Fixed:" not in out
+
+
+def test_cli_compare_missing_run_exit_2(tmp_path, capsys):
+    assert tester.main(["compare", str(tmp_path / "nope"),
+                        str(tmp_path / "alsono")]) == 2
+    assert "no findings.json" in capsys.readouterr().err
+
+
 def test_cli_report_prints_summary(tmp_path):
     out_dir = tmp_path / "run"
     tester.main(["test", DEMO_URL, "--personas", "jonas",

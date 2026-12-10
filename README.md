@@ -53,7 +53,10 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | A button or link smaller than 44px | minor |
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
-2 on an error (bad URL, unknown persona, browser failure).
+2 on an error (bad URL, unknown persona, browser failure). Pass
+`--only-blockers` to list only blocker findings in `SUMMARY.md`
+(`findings.json` still records everything), so a run with only minor
+or major findings produces an empty blocker list and exits 0.
 
 ## Reading a run
 

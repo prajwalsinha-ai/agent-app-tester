@@ -1,0 +1,127 @@
+"""Tests for agent-app-tester. All browser tests run against the local
+demo page over file://, so no network is needed."""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import tester
+
+DEMO_URL = (Path(__file__).resolve().parent / "demo-app" / "index.html").as_uri()
+
+CLEAN_HTML = """<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0;font-family:system-ui}button{padding:14px 24px;font-size:16px}</style>
+</head><body><main><h1>Hello</h1><p>A short clean page.</p>
+<button>Send</button></main></body></html>"""
+
+
+@pytest.fixture()
+def browser():
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        yield b
+        b.close()
+
+
+def persona(name):
+    return next(p for p in tester.load_personas() if p["name"] == name)
+
+
+def test_personas_load():
+    personas = tester.load_personas()
+    assert len(personas) == 6
+    for p in personas:
+        assert p["viewport"]["width"] > 0 and p["viewport"]["height"] > 0
+        assert p["locale"] and p["text_scale"] >= 1.0
+
+
+def test_select_personas_subset():
+    all_personas = tester.load_personas()
+    picked = tester.select_personas(all_personas, "anna,malik")
+    assert [p["name"] for p in picked] == ["anna", "malik"]
+
+
+def test_select_unknown_persona_raises():
+    with pytest.raises(ValueError, match="unknown persona"):
+        tester.select_personas(tester.load_personas(), "nobody")
+
+
+def test_demo_horizontal_overflow(browser, tmp_path):
+    result = tester.run_persona(browser, DEMO_URL, persona("anna"), tmp_path)
+    types = [f["type"] for f in result["findings"]]
+    assert "horizontal-overflow" in types
+    blocker = next(f for f in result["findings"]
+                   if f["type"] == "horizontal-overflow")
+    assert blocker["severity"] == "blocker"
+    assert blocker["px"] > 0
+    assert (tmp_path / "anna.png").is_file()
+
+
+def test_demo_element_overflow(browser, tmp_path):
+    result = tester.run_persona(browser, DEMO_URL, persona("anna"), tmp_path)
+    assert any(f["type"] == "element-overflow" for f in result["findings"])
+
+
+def test_demo_clipped_text_at_large_text(browser, tmp_path):
+    result = tester.run_persona(browser, DEMO_URL, persona("malik"), tmp_path)
+    assert any(f["type"] == "clipped-text" for f in result["findings"])
+
+
+def test_demo_small_tap_target(browser, tmp_path):
+    result = tester.run_persona(browser, DEMO_URL, persona("jonas"), tmp_path)
+    small = [f for f in result["findings"]
+             if f["type"] == "small-tap-target"]
+    assert small and all(f["severity"] == "minor" for f in small)
+
+
+def test_clean_page_no_blockers(browser, tmp_path):
+    page_path = tmp_path / "clean.html"
+    page_path.write_text(CLEAN_HTML, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    assert not any(f["severity"] == "blocker" for f in result["findings"])
+
+
+def test_run_writes_report(browser, tmp_path):
+    out_dir = tmp_path / "run1"
+    results, blockers = tester.run_test(
+        DEMO_URL, tester.select_personas(tester.load_personas(), "anna,malik"),
+        out_dir, browser=browser)
+    assert blockers >= 1
+    assert len(results) == 2
+    data = json.loads((out_dir / "findings.json").read_text(encoding="utf-8"))
+    assert data["url"] == DEMO_URL and len(data["personas"]) == 2
+    summary = (out_dir / "SUMMARY.md").read_text(encoding="utf-8")
+    assert "anna" in summary and "malik" in summary
+    assert "blocker" in summary
+    assert (out_dir / "anna.png").is_file()
+
+
+def test_cli_personas_lists(capsys):
+    assert tester.main(["personas"]) == 0
+    assert "anna" in capsys.readouterr().out
+
+
+def test_cli_test_exit_code_blocker(tmp_path):
+    code = tester.main(["test", DEMO_URL, "--personas", "anna",
+                        "--out", str(tmp_path / "run")])
+    assert code == 1  # demo page has a blocker
+
+
+def test_cli_report_prints_summary(tmp_path):
+    out_dir = tmp_path / "run"
+    tester.main(["test", DEMO_URL, "--personas", "jonas",
+                 "--out", str(out_dir)])
+    assert tester.main(["report", str(out_dir)]) == 0
+
+
+def test_cli_unknown_persona_exit_2(capsys):
+    code = tester.main(["test", DEMO_URL, "--personas", "nobody"])
+    assert code == 2

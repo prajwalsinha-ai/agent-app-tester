@@ -24,6 +24,7 @@ python tester.py test https://example.com
 python tester.py test file:///path/to/demo-app/index.html
 python tester.py report runs/20261210-120000
 python tester.py compare runs/20261210-120000 runs/20261210-130000
+python tester.py export runs/20261210-120000
 ```
 
 ## Personas
@@ -72,6 +73,11 @@ Each run lives in `runs/<timestamp>/` (or `--out <dir>`):
 how many findings were added and fixed, with counts, then lists the
 added and fixed findings. Use it after a fix to check the bug is gone
 and nothing new appeared.
+
+`export <run-dir> [--format csv] [--out findings.csv]` dumps the run's
+findings as CSV with one row per finding: persona, severity, check,
+detail, screenshot. It writes `findings.csv` in the run directory by
+default. Open it in a spreadsheet to sort or filter the findings.
 
 ## Demo app
 

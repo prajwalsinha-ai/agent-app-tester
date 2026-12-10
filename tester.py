@@ -15,6 +15,7 @@ Usage:
                          [--only-blockers]
     python tester.py report <run-dir>
     python tester.py compare <run1> <run2>
+    python tester.py export <run-dir> [--format csv] [--out findings.csv]
     python tester.py personas [--file personas.json]
 
 Exit codes for `test`: 0 = run finished, no blocker found.
@@ -26,6 +27,7 @@ is missing or has no findings.json.
 """
 
 import argparse
+import csv
 import json
 import sys
 import time
@@ -378,6 +380,48 @@ def cmd_personas(args):
     return 0
 
 
+CSV_COLUMNS = ["persona", "severity", "check", "detail", "screenshot"]
+
+
+def export_findings(run, out_path):
+    """Write a run's findings as CSV, one row per finding.
+
+    Columns: persona, severity, check (the finding type), detail, and the
+    screenshot file for that persona. The csv module quotes fields, so
+    commas and quotes inside a detail survive the round-trip. Returns the
+    number of rows written.
+    """
+    rows = []
+    for p in run.get("personas", []):
+        for f in p.get("findings", []):
+            rows.append({"persona": p["persona"],
+                         "severity": f["severity"],
+                         "check": f["type"],
+                         "detail": f["detail"],
+                         "screenshot": p.get("screenshot", "")})
+    with open(out_path, "w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=CSV_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    return len(rows)
+
+
+def cmd_export(args):
+    if args.format != "csv":
+        print(f"error: unsupported export format {args.format!r} "
+              "(only csv)", file=sys.stderr)
+        return 2
+    try:
+        run = load_run(args.run)
+    except (OSError, ValueError, json.JSONDecodeError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    out_path = Path(args.out) if args.out else Path(args.run) / "findings.csv"
+    count = export_findings(run, out_path)
+    print(f"exported {count} finding(s) to {out_path}")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Test a web app like different people on different phones.")
@@ -408,6 +452,14 @@ def main(argv=None):
     p = sub.add_parser("personas", help="list the personas")
     p.add_argument("--file", default=str(DEFAULT_PERSONAS))
     p.set_defaults(func=cmd_personas)
+
+    e = sub.add_parser("export", help="dump a run's findings as CSV")
+    e.add_argument("run", help="run directory")
+    e.add_argument("--format", default="csv",
+                   help="export format, only csv")
+    e.add_argument("--out", default=None,
+                   help="output file, default <run>/findings.csv")
+    e.set_defaults(func=cmd_export)
 
     args = parser.parse_args(argv)
     return args.func(args)

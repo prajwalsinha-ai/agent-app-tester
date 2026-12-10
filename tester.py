@@ -14,11 +14,15 @@ Usage:
     python tester.py test <url> [--personas anna,malik] [--out runs/<id>]
                          [--only-blockers]
     python tester.py report <run-dir>
+    python tester.py compare <run1> <run2>
     python tester.py personas [--file personas.json]
 
 Exit codes for `test`: 0 = run finished, no blocker found.
 1 = at least one blocker found. 2 = error (bad URL, unknown persona,
 browser failed to start).
+
+Exit codes for `compare`: 0 = comparison printed. 2 = a run directory
+is missing or has no findings.json.
 """
 
 import argparse
@@ -277,6 +281,49 @@ def cmd_test(args):
     return 1 if blockers else 0
 
 
+def finding_key(finding):
+    """Identity of a finding across runs: its type and its detail text.
+
+    The detail carries the element, the measurement and any quoted text,
+    so the same bug re-measured at the same size matches, while a changed
+    measurement counts as a different finding.
+    """
+    return (finding["type"], finding["detail"])
+
+
+def load_run(run_dir):
+    """Load a run's findings.json. Raises ValueError when it is missing."""
+    path = Path(run_dir) / "findings.json"
+    if not path.is_file():
+        raise ValueError(f"no findings.json in {run_dir}")
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def compare_runs(old, new):
+    """Diff two loaded runs. Returns per-persona added/fixed/unchanged.
+
+    ``old`` is the earlier run, ``new`` the later one. A finding present
+    only in ``new`` was added (a regression or a newly exposed bug); one
+    present only in ``old`` was fixed. Personas in only one run are
+    compared against an empty finding list.
+    """
+    old_personas = {p["persona"]: p for p in old.get("personas", [])}
+    new_personas = {p["persona"]: p for p in new.get("personas", [])}
+    per_persona = {}
+    for name in sorted(set(old_personas) | set(new_personas)):
+        old_keys = {finding_key(f): f
+                    for f in old_personas.get(name, {}).get("findings", [])}
+        new_keys = {finding_key(f): f
+                    for f in new_personas.get(name, {}).get("findings", [])}
+        per_persona[name] = {
+            "added": [new_keys[k] for k in new_keys if k not in old_keys],
+            "fixed": [old_keys[k] for k in old_keys if k not in new_keys],
+            "unchanged": [new_keys[k] for k in new_keys if k in old_keys],
+        }
+    return per_persona
+
+
 def cmd_report(args):
     run_dir = Path(args.run)
     summary = run_dir / "SUMMARY.md"
@@ -284,6 +331,36 @@ def cmd_report(args):
         print(f"error: no SUMMARY.md in {run_dir}", file=sys.stderr)
         return 2
     print(summary.read_text(encoding="utf-8"))
+    return 0
+
+
+def cmd_compare(args):
+    try:
+        old = load_run(args.run1)
+        new = load_run(args.run2)
+    except (OSError, ValueError, json.JSONDecodeError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    diff = compare_runs(old, new)
+    print(f"Comparing {args.run1} -> {args.run2}")
+    total_added = total_fixed = total_unchanged = 0
+    for name, d in diff.items():
+        n_old = len(d["fixed"]) + len(d["unchanged"])
+        n_new = len(d["added"]) + len(d["unchanged"])
+        total_added += len(d["added"])
+        total_fixed += len(d["fixed"])
+        total_unchanged += len(d["unchanged"])
+        print(f"  {name}: {len(d['added'])} added, {len(d['fixed'])} fixed, "
+              f"{len(d['unchanged'])} unchanged ({n_old} -> {n_new})")
+    print(f"Total: {total_added} added, {total_fixed} fixed, "
+          f"{total_unchanged} unchanged")
+    for label, key in (("Added", "added"), ("Fixed", "fixed")):
+        items = [(name, f) for name, d in diff.items() for f in d[key]]
+        if not items:
+            continue
+        print(f"{label}:")
+        for name, f in sorted(items, key=lambda t: (t[0], t[1]["type"])):
+            print(f"  [{name}] {f['severity']} [{f['type']}] {f['detail']}")
     return 0
 
 
@@ -321,6 +398,12 @@ def main(argv=None):
     r = sub.add_parser("report", help="print the summary of a run")
     r.add_argument("run")
     r.set_defaults(func=cmd_report)
+
+    c = sub.add_parser("compare",
+                       help="list findings added and fixed between two runs")
+    c.add_argument("run1", help="earlier run directory")
+    c.add_argument("run2", help="later run directory")
+    c.set_defaults(func=cmd_compare)
 
     p = sub.add_parser("personas", help="list the personas")
     p.add_argument("--file", default=str(DEFAULT_PERSONAS))

@@ -23,6 +23,7 @@ python tester.py personas
 python tester.py test https://example.com
 python tester.py test file:///path/to/demo-app/index.html
 python tester.py report runs/20261210-120000
+python tester.py compare runs/20261210-120000 runs/20261210-130000
 ```
 
 ## Personas
@@ -66,6 +67,11 @@ Each run lives in `runs/<timestamp>/` (or `--out <dir>`):
   screenshot file for each.
 - `findings.json` — the same results as structured data.
 - `<persona>.png` — the screenshot of what that persona saw.
+
+`compare <run1> <run2>` diffs two recorded runs: per persona it lists
+how many findings were added and fixed, with counts, then lists the
+added and fixed findings. Use it after a fix to check the bug is gone
+and nothing new appeared.
 
 ## Demo app
 

@@ -19,6 +19,12 @@ CLEAN_HTML = """<!DOCTYPE html><html><head><meta charset="utf-8">
 </head><body><main><h1>Hello</h1><p>A short clean page.</p>
 <button>Send</button></main></body></html>"""
 
+MINOR_ONLY_HTML = """<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0;font-family:system-ui}button{padding:2px 4px;font-size:10px}</style>
+</head><body><main><h1>Hello</h1><p>A short page with one tiny button.</p>
+<button>OK</button></main></body></html>"""
+
 
 @pytest.fixture()
 def browser():
@@ -125,3 +131,36 @@ def test_cli_report_prints_summary(tmp_path):
 def test_cli_unknown_persona_exit_2(capsys):
     code = tester.main(["test", DEMO_URL, "--personas", "nobody"])
     assert code == 2
+
+
+def test_only_blockers_summary_lists_blockers_only(browser, tmp_path):
+    out_dir = tmp_path / "run"
+    results, blockers = tester.run_test(
+        DEMO_URL, tester.select_personas(tester.load_personas(), "anna,malik"),
+        out_dir, browser=browser, only_blockers=True)
+    assert blockers >= 1
+    summary = (out_dir / "SUMMARY.md").read_text(encoding="utf-8")
+    assert "- **blocker**" in summary
+    assert "- **major**" not in summary
+    assert "- **minor**" not in summary
+    assert "Only blocker findings are listed" in summary
+    # findings.json still records everything, only the summary is filtered.
+    data = json.loads((out_dir / "findings.json").read_text(encoding="utf-8"))
+    all_findings = [f for r in data["personas"] for f in r["findings"]]
+    assert any(f["severity"] != "blocker" for f in all_findings)
+
+
+def test_only_blockers_non_blocker_run_exit_0(tmp_path):
+    page_path = tmp_path / "minor.html"
+    page_path.write_text(MINOR_ONLY_HTML, encoding="utf-8")
+    out_dir = tmp_path / "run"
+    code = tester.main(["test", page_path.as_uri(), "--personas", "jonas",
+                        "--out", str(out_dir), "--only-blockers"])
+    assert code == 0
+    summary = (out_dir / "SUMMARY.md").read_text(encoding="utf-8")
+    assert "0 blocker(s)" in summary
+    assert "- **" not in summary  # empty blocker list
+    data = json.loads((out_dir / "findings.json").read_text(encoding="utf-8"))
+    minors = [f for r in data["personas"] for f in r["findings"]
+              if f["severity"] == "minor"]
+    assert minors  # the minor finding was found, just not listed

@@ -1,2 +1,98 @@
 # agent-app-tester
-Test a web app like 20 different people on 20 different phones: personas with different viewports, languages and text sizes, reporting what broke with screenshots
+
+Test a web app like different people on different phones, from your own machine.
+
+Each persona is one kind of user: a viewport, a language, a text size, a
+device scale factor. The tool loads your URL in a real headless Chromium
+once per persona, takes a screenshot, and runs deterministic layout checks:
+horizontal overflow, elements sticking out of the viewport, clipped text,
+and tap targets smaller than 44px. It writes a screenshot per persona, a
+`findings.json`, and a `SUMMARY.md` with blockers first.
+
+No model calls, no cloud phones, nothing leaves your machine. The checks
+are plain JavaScript measurements, so the same run gives the same result
+every time.
+
+## Quick start
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+playwright install chromium
+python tester.py personas
+python tester.py test https://example.com
+python tester.py test file:///path/to/demo-app/index.html
+python tester.py report runs/20261210-120000
+```
+
+## Personas
+
+Six starters in `personas.json`, each with a viewport, locale, text scale
+and device scale factor:
+
+| Persona | What it is |
+| --- | --- |
+| anna | iPhone SE, Swedish, largest text (2x) |
+| malik | Pixel 7, 200% text |
+| clara | iPad, German |
+| priya | Small Android, Hindi, 150% text |
+| layla | Android, Arabic, right to left |
+| jonas | Large Android, English |
+
+Run a subset with `--personas anna,malik`. Add your own by editing
+`personas.json`: a name, a viewport width and height, a locale, a text
+scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
+
+## What it finds
+
+| Finding | Severity |
+| --- | --- |
+| Page wider than the viewport | blocker (40px or more), else major |
+| An element sticking out of the viewport | blocker (40px or more), else major |
+| Text clipped inside a fixed-height box | major |
+| A button or link smaller than 44px | minor |
+
+`test` exits 1 when a blocker is found, 0 when the run finished clean,
+2 on an error (bad URL, unknown persona, browser failure).
+
+## Reading a run
+
+Each run lives in `runs/<timestamp>/` (or `--out <dir>`):
+
+- `SUMMARY.md` — one section per persona, blockers first, with the
+  screenshot file for each.
+- `findings.json` — the same results as structured data.
+- `<persona>.png` — the screenshot of what that persona saw.
+
+## Demo app
+
+`demo-app/index.html` is a small chat page with six deliberate layout
+bugs: a 900px banner, a nav row that never wraps, a fixed-height card
+that clips text at 200%, a long unbroken token, a send button in a
+420px row that overflows a 375px screen, and a 24px icon button. Run
+the tool against it to see real findings:
+
+```bash
+python tester.py test demo-app/index.html --out runs/demo
+```
+
+Note: pass the page as a `file://` URL, or serve the folder and use
+`http://localhost:8000/demo-app/`.
+
+## How this differs from mobile-agent-testers
+
+The idea comes from
+[pierridotite/mobile-agent-testers](https://github.com/pierridotite/mobile-agent-testers)
+(MIT), which runs 20 Claude Code agents on 20 real iOS and Android
+phones in the cloud and has them explore a native app like new users.
+This tool is a different, smaller thing, written from scratch:
+
+- Web apps in a local headless browser, not native apps on cloud phones.
+- Deterministic layout measurements, not AI agents exploring freely.
+- Free and offline: no model key, no cloud minutes, no per-phone cost.
+- It checks layout, overflow and tap targets. It does not test flows,
+  translations, or whether a feature works end to end.
+
+## License
+
+MIT. See `LICENSE`.

@@ -12,6 +12,7 @@ are plain JavaScript measurements, so results are reproducible.
 
 Usage:
     python tester.py test <url> [--personas anna,malik] [--out runs/<id>]
+                         [--only-blockers]
     python tester.py report <run-dir>
     python tester.py personas [--file personas.json]
 
@@ -173,8 +174,16 @@ def run_persona(browser, url, persona, out_dir):
         context.close()
 
 
-def write_summary(out_dir, run_id, url, results):
-    """Write SUMMARY.md: blocker-first, one section per persona."""
+def write_summary(out_dir, run_id, url, results, only_blockers=False):
+    """Write SUMMARY.md: blocker-first, one section per persona.
+
+    With only_blockers, only blocker findings are listed (findings.json
+    still records everything); the counts then cover listed findings.
+    """
+    if only_blockers:
+        results = [{**r, "findings": [f for f in r["findings"]
+                                      if f["severity"] == "blocker"]}
+                   for r in results]
     total = sum(len(r["findings"]) for r in results)
     blockers = sum(1 for r in results
                    for f in r["findings"] if f["severity"] == "blocker")
@@ -182,6 +191,10 @@ def write_summary(out_dir, run_id, url, results):
              f"URL: {url}", "",
              f"{len(results)} personas, {total} findings, "
              f"{blockers} blocker(s).", ""]
+    if only_blockers:
+        lines.append("Only blocker findings are listed in this summary; "
+                     "see findings.json for the full list.")
+        lines.append("")
     ordered = sorted(results, key=lambda r: (
         0 if any(f["severity"] == "blocker" for f in r["findings"]) else 1,
         r["persona"]))
@@ -203,7 +216,8 @@ def write_summary(out_dir, run_id, url, results):
     return blockers
 
 
-def run_test(url, personas, out_dir, personas_file=DEFAULT_PERSONAS, browser=None):
+def run_test(url, personas, out_dir, personas_file=DEFAULT_PERSONAS, browser=None,
+             only_blockers=False):
     """Run every persona against url. Returns (results, blockers).
 
     Pass a Playwright browser to reuse it (tests do); otherwise a fresh
@@ -231,7 +245,8 @@ def run_test(url, personas, out_dir, personas_file=DEFAULT_PERSONAS, browser=Non
                "personas": results}
     (out_dir / "findings.json").write_text(
         json.dumps(payload, indent=2), encoding="utf-8")
-    blockers = write_summary(out_dir, run_id, url, results)
+    blockers = write_summary(out_dir, run_id, url, results,
+                             only_blockers=only_blockers)
     return results, blockers
 
 
@@ -245,7 +260,8 @@ def cmd_test(args):
     out_dir = Path(args.out) if args.out else Path("runs") / datetime.now(
         timezone.utc).strftime("%Y%m%d-%H%M%S")
     try:
-        results, blockers = run_test(args.url, personas, out_dir)
+        results, blockers = run_test(args.url, personas, out_dir,
+                                     only_blockers=args.only_blockers)
     except Exception as e:  # browser failed, bad URL, timeout
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -298,6 +314,8 @@ def main(argv=None):
                    help="run directory, default runs/<timestamp>")
     t.add_argument("--file", default=str(DEFAULT_PERSONAS),
                    help="personas file, default personas.json")
+    t.add_argument("--only-blockers", action="store_true",
+                   help="list only blocker findings in SUMMARY.md")
     t.set_defaults(func=cmd_test)
 
     r = sub.add_parser("report", help="print the summary of a run")

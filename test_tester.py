@@ -1,6 +1,7 @@
 """Tests for agent-app-tester. All browser tests run against the local
 demo page over file://, so no network is needed."""
 
+import csv
 import json
 import sys
 from pathlib import Path
@@ -245,3 +246,61 @@ def test_only_blockers_non_blocker_run_exit_0(tmp_path):
     minors = [f for r in data["personas"] for f in r["findings"]
               if f["severity"] == "minor"]
     assert minors  # the minor finding was found, just not listed
+
+
+def test_export_csv_round_trip(tmp_path, capsys):
+    out_dir = tmp_path / "run"
+    tester.main(["test", DEMO_URL, "--personas", "anna,malik",
+                 "--out", str(out_dir)])
+    assert tester.main(["export", str(out_dir)]) == 0
+    assert "exported" in capsys.readouterr().out
+    csv_path = out_dir / "findings.csv"
+    assert csv_path.is_file()
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        assert reader.fieldnames == [
+            "persona", "severity", "check", "detail", "screenshot"]
+        rows = list(reader)
+    data = json.loads((out_dir / "findings.json").read_text(encoding="utf-8"))
+    expected = [(p["persona"], f["severity"], f["type"], f["detail"],
+                 p["screenshot"])
+                for p in data["personas"] for f in p["findings"]]
+    got = [(r["persona"], r["severity"], r["check"], r["detail"],
+            r["screenshot"]) for r in rows]
+    assert got == expected
+    assert rows  # the demo run really has findings to round-trip
+
+
+def test_export_csv_quotes_and_commas_round_trip(tmp_path):
+    run_dir = write_run(tmp_path, "run", {
+        "anna": [finding("clipped-text",
+                         'card clips "long, tricky" text')]})
+    out = tmp_path / "out.csv"
+    assert tester.main(["export", str(run_dir), "--out", str(out)]) == 0
+    with open(out, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 1
+    assert rows[0]["persona"] == "anna"
+    assert rows[0]["check"] == "clipped-text"
+    assert rows[0]["detail"] == 'card clips "long, tricky" text'
+    assert rows[0]["screenshot"] == ""
+
+
+def test_export_csv_empty_run(tmp_path):
+    run_dir = write_run(tmp_path, "run", {"anna": []})
+    assert tester.main(["export", str(run_dir)]) == 0
+    with open(run_dir / "findings.csv", newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert rows == []
+
+
+def test_cli_export_missing_run_exit_2(tmp_path, capsys):
+    assert tester.main(["export", str(tmp_path / "nope")]) == 2
+    assert "no findings.json" in capsys.readouterr().err
+
+
+def test_cli_export_bad_format_exit_2(tmp_path, capsys):
+    run_dir = write_run(tmp_path, "run", {
+        "anna": [finding("clipped-text", "card clips its content")]})
+    assert tester.main(["export", str(run_dir), "--format", "json"]) == 2
+    assert "unsupported export format" in capsys.readouterr().err

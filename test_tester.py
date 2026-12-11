@@ -4,6 +4,9 @@ demo page over file://, so no network is needed."""
 import csv
 import json
 import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -120,6 +123,62 @@ def test_cli_test_exit_code_blocker(tmp_path):
     code = tester.main(["test", DEMO_URL, "--personas", "anna",
                         "--out", str(tmp_path / "run")])
     assert code == 1  # demo page has a blocker
+
+
+class SlowHandler(BaseHTTPRequestHandler):
+    """Answers every request after a 5-second pause: a page that loads
+    too slowly for a short --timeout."""
+
+    def do_GET(self):
+        time.sleep(5)
+        body = b"<html><body><h1>slow</h1></body></html>"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture()
+def slow_url():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), SlowHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}/"
+    server.shutdown()
+    server.server_close()
+
+
+def test_cli_test_timeout_slow_page_exit_2(tmp_path, slow_url, capsys):
+    code = tester.main(["test", slow_url, "--personas", "anna",
+                        "--timeout", "1", "--out", str(tmp_path / "run")])
+    assert code == 2
+    err = capsys.readouterr().err
+    assert "page did not load within 1s" in err
+    assert "Traceback" not in err
+
+
+def test_cli_test_timeout_long_enough_loads(tmp_path):
+    # A normal page still loads when the timeout is generous.
+    code = tester.main(["test", DEMO_URL, "--personas", "anna",
+                        "--timeout", "10", "--out", str(tmp_path / "run")])
+    assert code == 1  # demo page has a blocker, so it ran and found it
+
+
+def test_cli_test_timeout_zero_exit_2(tmp_path, capsys):
+    code = tester.main(["test", DEMO_URL, "--personas", "anna",
+                        "--timeout", "0", "--out", str(tmp_path / "run")])
+    assert code == 2
+    assert "--timeout must be greater than 0" in capsys.readouterr().err
+
+
+def test_run_persona_timeout_raises_value_error(browser, tmp_path, slow_url):
+    with pytest.raises(ValueError, match="did not load within 1s"):
+        tester.run_persona(browser, slow_url, persona("anna"), tmp_path,
+                           timeout=1)
 
 
 def write_run(tmp_path, name, findings_by_persona):

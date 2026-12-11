@@ -158,6 +158,49 @@ def test_tall_sticky_header_is_blocker(browser, tmp_path):
     assert "40% of the viewport" in found[0]["detail"]
 
 
+def input_zoom_findings(browser, tmp_path, body_html):
+    html = f"""<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui}}</style></head>
+<body><main>{body_html}</main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    # jonas is 1x text, so a 14px field stays 14px computed.
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"] if f["type"] == "input-zoom"]
+
+
+def test_small_input_font_is_input_zoom(browser, tmp_path):
+    found = input_zoom_findings(
+        browser, tmp_path,
+        '<input type="email" placeholder="Email" '
+        'style="font-size:14px;padding:12px">'
+        '<textarea aria-label="Notes" '
+        'style="font-size:12px;padding:12px"></textarea>')
+    assert len(found) == 2
+    assert all(f["severity"] == "major" for f in found)
+    assert "14px" in found[0]["detail"] and "Email" in found[0]["detail"]
+
+
+def test_16px_input_not_flagged(browser, tmp_path):
+    assert input_zoom_findings(
+        browser, tmp_path,
+        '<input type="text" style="font-size:16px;padding:12px">'
+        '<select style="font-size:1rem;padding:12px">'
+        "<option>One</option></select>") == []
+
+
+def test_non_text_and_disabled_inputs_not_flagged(browser, tmp_path):
+    assert input_zoom_findings(
+        browser, tmp_path,
+        '<input type="checkbox" style="font-size:10px">'
+        '<input type="submit" value="Go" style="font-size:10px">'
+        '<input type="text" disabled style="font-size:10px;padding:12px">'
+        '<input type="text" readonly style="font-size:10px;padding:12px">'
+        '<input type="hidden" style="font-size:10px">') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

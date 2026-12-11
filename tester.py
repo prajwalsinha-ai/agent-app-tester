@@ -6,8 +6,9 @@ a text size, a device scale factor. The tool loads your URL in a real
 headless Chromium once per persona, takes a screenshot, and runs
 deterministic in-page layout checks: horizontal overflow, elements sticking
 out of the viewport, clipped text, tap targets smaller than 44px, a
-fixed/sticky header covering page content, and form fields under 16px
-(which make iOS Safari zoom the page in on focus).
+fixed/sticky header covering page content, form fields under 16px
+(which make iOS Safari zoom the page in on focus), and viewport tags
+that block pinch zoom.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -197,6 +198,37 @@ CHECK_JS = """() => {
         (label ? ': "' + label + '"' : ''),
       element: tag, px: Math.round(fontPx)});
   });
+  // Viewport zoom: user-scalable=no (or 0) and maximum-scale under 2
+  // stop people pinch-zooming to read small text, which WCAG 1.4.4
+  // (Resize Text, 200%) requires allowing; axe's meta-viewport rule and
+  // Lighthouse flag the same directives. Pages often add them to hide
+  // the input-zoom jump above instead of sizing fields at 16px. One
+  // finding per page, naming every offending directive, since duplicate
+  // viewport tags are common and fixing one still leaves the other.
+  const zoomBlocks = [];
+  document.querySelectorAll('meta[name="viewport" i]').forEach(meta => {
+    (meta.getAttribute('content') || '').split(',').forEach(part => {
+      const eq = part.indexOf('=');
+      if (eq < 0) return;
+      const key = part.slice(0, eq).trim().toLowerCase();
+      const value = part.slice(eq + 1).trim().toLowerCase();
+      if (key === 'user-scalable' &&
+          (value === 'no' || value === '0' || value === 'false')) {
+        zoomBlocks.push('user-scalable=' + value);
+      } else if (key === 'maximum-scale' &&
+          parseFloat(value) >= 0 && parseFloat(value) < 2) {
+        zoomBlocks.push('maximum-scale=' + value);
+      }
+    });
+  });
+  if (zoomBlocks.length) {
+    findings.push({type: 'viewport-zoom', severity: 'major',
+      detail: 'Viewport tag blocks pinch zoom (' +
+        zoomBlocks.join(', ') + '), so people cannot enlarge ' +
+        'the page to read it; remove the restriction instead of ' +
+        'capping zoom under 200%',
+      element: 'meta', px: 0});
+  }
   return findings;
 }"""
 

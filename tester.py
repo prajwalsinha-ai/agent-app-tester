@@ -5,8 +5,9 @@ Each persona in personas.json is one kind of user: a viewport, a language,
 a text size, a device scale factor. The tool loads your URL in a real
 headless Chromium once per persona, takes a screenshot, and runs
 deterministic in-page layout checks: horizontal overflow, elements sticking
-out of the viewport, clipped text, tap targets smaller than 44px, and a
-fixed/sticky header covering page content.
+out of the viewport, clipped text, tap targets smaller than 44px, a
+fixed/sticky header covering page content, and form fields under 16px
+(which make iOS Safari zoom the page in on focus).
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -162,6 +163,39 @@ CHECK_JS = """() => {
     }
     findings.push({type: 'sticky-header', severity: 'blocker',
       detail: detail, element: tag, px: Math.round(hr.height)});
+  });
+  // Input zoom: iOS Safari zooms the whole page in when a focused form
+  // field's computed font-size is under 16px, shifting the layout and
+  // often pushing the submit button off screen. The size that counts is
+  // the computed one, so rem/em fields are judged after scaling. Only
+  // fields that open a keyboard or picker count: non-text input types
+  // (checkbox, radio, file, submit, ...), disabled, read-only and
+  // hidden fields are skipped. Fix is a 16px field, not maximum-scale=1
+  // in the viewport tag, which blocks pinch zoom for everyone.
+  const textTypes = new Set(['text', 'email', 'password', 'search',
+    'tel', 'url', 'number', 'date', 'time', 'datetime-local', 'month',
+    'week', '']);
+  document.querySelectorAll(
+      'input, select, textarea, [contenteditable]').forEach(el => {
+    if (el.disabled || el.readOnly) return;
+    if (el.tagName === 'INPUT' &&
+        !textTypes.has((el.type || '').toLowerCase())) return;
+    if (el.getAttribute('contenteditable') === 'false') return;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    if (r.width === 0 || r.height === 0 || cs.display === 'none' ||
+        cs.visibility === 'hidden') return;
+    const fontPx = parseFloat(cs.fontSize);
+    if (!(fontPx < 16)) return;
+    const tag = el.tagName.toLowerCase();
+    const label = (el.getAttribute('aria-label') || el.placeholder ||
+      el.name || el.id || '').trim().slice(0, 40);
+    findings.push({type: 'input-zoom', severity: 'major',
+      detail: '<' + tag + '> font-size is ' +
+        (Math.round(fontPx * 10) / 10) + 'px, under 16px, so iOS ' +
+        'Safari zooms the page in when it is focused' +
+        (label ? ': "' + label + '"' : ''),
+      element: tag, px: Math.round(fontPx)});
   });
   return findings;
 }"""

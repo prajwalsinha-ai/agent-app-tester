@@ -201,6 +201,44 @@ def test_non_text_and_disabled_inputs_not_flagged(browser, tmp_path):
         '<input type="hidden" style="font-size:10px">') == []
 
 
+def viewport_zoom_findings(browser, tmp_path, viewport_content):
+    html = f"""<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="{viewport_content}">
+<style>body{{margin:0;font-family:system-ui}}</style></head>
+<body><main><p>Hello</p></main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"] if f["type"] == "viewport-zoom"]
+
+
+def test_user_scalable_no_is_viewport_zoom(browser, tmp_path):
+    found = viewport_zoom_findings(
+        browser, tmp_path,
+        "width=device-width, initial-scale=1, user-scalable=no")
+    assert len(found) == 1
+    assert found[0]["severity"] == "major"
+    assert "user-scalable=no" in found[0]["detail"]
+
+
+def test_maximum_scale_under_2_is_viewport_zoom(browser, tmp_path):
+    found = viewport_zoom_findings(
+        browser, tmp_path,
+        "width=device-width, initial-scale=1, maximum-scale=1.5")
+    assert len(found) == 1
+    assert "maximum-scale=1.5" in found[0]["detail"]
+
+
+def test_zoomable_viewport_not_flagged(browser, tmp_path):
+    assert viewport_zoom_findings(
+        browser, tmp_path, "width=device-width, initial-scale=1") == []
+    assert viewport_zoom_findings(
+        browser, tmp_path,
+        "width=device-width, initial-scale=1, user-scalable=yes, "
+        "maximum-scale=5") == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

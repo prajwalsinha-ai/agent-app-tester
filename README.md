@@ -6,7 +6,8 @@ Each persona is one kind of user: a viewport, a language, a text size, a
 device scale factor. The tool loads your URL in a real headless Chromium
 once per persona, takes a screenshot, and runs deterministic layout checks:
 horizontal overflow, elements sticking out of the viewport, clipped text,
-and tap targets smaller than 44px. It writes a screenshot per persona, a
+tap targets smaller than 44px, and a fixed/sticky header covering content.
+It writes a screenshot per persona, a
 `findings.json`, and a `SUMMARY.md` with blockers first.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
@@ -53,6 +54,13 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | An element sticking out of the viewport | blocker (40px or more), else major |
 | Text clipped inside a fixed-height box | major |
 | A button or link smaller than 44px | minor |
+| A fixed/sticky header covering content, or at least 30% of the viewport height | blocker |
+
+The header check only fires when a pinned top bar actually sits on top of
+readable or interactive content (the classic fixed header with no padding
+to compensate), or is tall enough to cover the page while scrolling. A
+sticky header in normal flow, or a fixed header the page pads for, is not
+flagged, and full-screen overlays such as modals are skipped.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

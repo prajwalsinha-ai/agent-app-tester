@@ -56,6 +56,9 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
+`--timeout N` to set the per-page load timeout in seconds (default 30):
+a page that never loads within it is a clean error, not a crash, and
+exits 2. Pass
 `--only-blockers` to list only blocker findings in `SUMMARY.md`
 (`findings.json` still records everything), so a run with only minor
 or major findings produces an empty blocker list and exits 0.

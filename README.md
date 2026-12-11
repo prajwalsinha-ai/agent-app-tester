@@ -6,7 +6,8 @@ Each persona is one kind of user: a viewport, a language, a text size, a
 device scale factor. The tool loads your URL in a real headless Chromium
 once per persona, takes a screenshot, and runs deterministic layout checks:
 horizontal overflow, elements sticking out of the viewport, clipped text,
-tap targets smaller than 44px, and a fixed/sticky header covering content.
+tap targets smaller than 44px, a fixed/sticky header covering content, and
+form fields under 16px (which make iOS Safari zoom in on focus).
 It writes a screenshot per persona, a
 `findings.json`, and a `SUMMARY.md` with blockers first.
 
@@ -55,12 +56,20 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | Text clipped inside a fixed-height box | major |
 | A button or link smaller than 44px | minor |
 | A fixed/sticky header covering content, or at least 30% of the viewport height | blocker |
+| A form field with font-size under 16px (iOS Safari zooms in on focus) | major |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
 to compensate), or is tall enough to cover the page while scrolling. A
 sticky header in normal flow, or a fixed header the page pads for, is not
 flagged, and full-screen overlays such as modals are skipped.
+
+The input-zoom check judges the computed font-size of text-like inputs,
+`select`, `textarea` and `contenteditable` fields, so a `0.875rem` field
+(14px) is flagged and a `1rem` field is not. Non-text input types,
+disabled, read-only and hidden fields are skipped. The fix is a 16px
+field, not `maximum-scale=1` in the viewport tag, which stops the zoom
+by blocking pinch zoom for everyone.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

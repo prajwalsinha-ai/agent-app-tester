@@ -12,7 +12,7 @@ are plain JavaScript measurements, so results are reproducible.
 
 Usage:
     python tester.py test <url> [--personas anna,malik] [--out runs/<id>]
-                         [--only-blockers]
+                         [--only-blockers] [--timeout SECONDS]
     python tester.py report <run-dir>
     python tester.py compare <run1> <run2>
     python tester.py export <run-dir> [--format csv] [--out findings.csv]
@@ -20,7 +20,7 @@ Usage:
 
 Exit codes for `test`: 0 = run finished, no blocker found.
 1 = at least one blocker found. 2 = error (bad URL, unknown persona,
-browser failed to start).
+browser failed to start, page did not load within the timeout).
 
 Exit codes for `compare`: 0 = comparison printed. 2 = a run directory
 is missing or has no findings.json.
@@ -140,8 +140,15 @@ def sort_findings(findings):
     return sorted(findings, key=lambda f: SEVERITY_ORDER.get(f["severity"], 9))
 
 
-def run_persona(browser, url, persona, out_dir):
-    """Load url as one persona, screenshot it, run the layout checks."""
+def run_persona(browser, url, persona, out_dir, timeout=30):
+    """Load url as one persona, screenshot it, run the layout checks.
+
+    ``timeout`` is the per-page load timeout in seconds. A page that
+    does not load within it raises ValueError with a plain message, so
+    the caller can report a clean error instead of a Playwright trace.
+    """
+    from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
     context = browser.new_context(
         viewport={"width": persona["viewport"]["width"],
                   "height": persona["viewport"]["height"]},
@@ -152,7 +159,12 @@ def run_persona(browser, url, persona, out_dir):
     )
     try:
         page = context.new_page()
-        page.goto(url, wait_until="networkidle", timeout=30000)
+        try:
+            page.goto(url, wait_until="networkidle",
+                      timeout=int(timeout * 1000))
+        except PlaywrightTimeoutError:
+            raise ValueError(
+                f"page did not load within {timeout:g}s: {url}")
         page.wait_for_timeout(400)
         # Text scaling: grow the root font size, which scales rem-based text
         # the way a phone's larger-text setting does.
@@ -223,12 +235,14 @@ def write_summary(out_dir, run_id, url, results, only_blockers=False):
 
 
 def run_test(url, personas, out_dir, personas_file=DEFAULT_PERSONAS, browser=None,
-             only_blockers=False):
+             only_blockers=False, timeout=30):
     """Run every persona against url. Returns (results, blockers).
 
     Pass a Playwright browser to reuse it (tests do); otherwise a fresh
     browser is launched. The sync API allows only one Playwright session
     per thread, so callers must not open a second one while one is live.
+    ``timeout`` is the per-page load timeout in seconds, passed through
+    to each persona run.
     """
     from playwright.sync_api import sync_playwright
 
@@ -240,12 +254,14 @@ def run_test(url, personas, out_dir, personas_file=DEFAULT_PERSONAS, browser=Non
             owned = p.chromium.launch()
             try:
                 for persona in personas:
-                    results.append(run_persona(owned, url, persona, out_dir))
+                    results.append(run_persona(owned, url, persona, out_dir,
+                                              timeout=timeout))
             finally:
                 owned.close()
     else:
         for persona in personas:
-            results.append(run_persona(browser, url, persona, out_dir))
+            results.append(run_persona(browser, url, persona, out_dir,
+                                      timeout=timeout))
     payload = {"run_id": run_id, "url": url,
                "ran_at": datetime.now(timezone.utc).isoformat(),
                "personas": results}
@@ -263,11 +279,16 @@ def cmd_test(args):
     except (OSError, ValueError, json.JSONDecodeError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    if args.timeout <= 0:
+        print(f"error: --timeout must be greater than 0 "
+              f"(got {args.timeout:g})", file=sys.stderr)
+        return 2
     out_dir = Path(args.out) if args.out else Path("runs") / datetime.now(
         timezone.utc).strftime("%Y%m%d-%H%M%S")
     try:
         results, blockers = run_test(args.url, personas, out_dir,
-                                     only_blockers=args.only_blockers)
+                                     only_blockers=args.only_blockers,
+                                     timeout=args.timeout)
     except Exception as e:  # browser failed, bad URL, timeout
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -437,6 +458,9 @@ def main(argv=None):
                    help="personas file, default personas.json")
     t.add_argument("--only-blockers", action="store_true",
                    help="list only blocker findings in SUMMARY.md")
+    t.add_argument("--timeout", type=float, default=30,
+                   help="per-page load timeout in seconds, default 30; "
+                        "a page that never loads is an error (exit 2)")
     t.set_defaults(func=cmd_test)
 
     r = sub.add_parser("report", help="print the summary of a run")

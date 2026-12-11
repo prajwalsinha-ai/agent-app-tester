@@ -5,7 +5,8 @@ Each persona in personas.json is one kind of user: a viewport, a language,
 a text size, a device scale factor. The tool loads your URL in a real
 headless Chromium once per persona, takes a screenshot, and runs
 deterministic in-page layout checks: horizontal overflow, elements sticking
-out of the viewport, clipped text, and tap targets smaller than 44px.
+out of the viewport, clipped text, tap targets smaller than 44px, and a
+fixed/sticky header covering page content.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -103,6 +104,64 @@ CHECK_JS = """() => {
           (text ? ': "' + text + '"' : ''),
         element: el.tagName.toLowerCase(), px: 0});
     }
+  });
+  // Sticky/fixed header: a top bar pinned to the viewport that sits on
+  // top of readable or interactive content (the classic fixed header
+  // with no body padding to compensate), or one so tall it covers a
+  // large share of the screen while scrolling, hides the page under it.
+  // A sticky header in normal flow, or a fixed header the page pads
+  // for, overlaps nothing and is not flagged. Full-screen overlays
+  // (modals) are not headers and are skipped.
+  const vh = window.innerHeight;
+  const headers = [];
+  document.querySelectorAll('body *').forEach(el => {
+    const pos = getComputedStyle(el).position;
+    if (pos !== 'fixed' && pos !== 'sticky') return;
+    const r = el.getBoundingClientRect();
+    if (r.width < vw * 0.5 || r.height === 0 || r.top > 2 ||
+        r.bottom <= 0 || r.height >= vh * 0.5) return;
+    if (headers.some(h => h.contains(el))) return;
+    headers.push(el);
+  });
+  headers.forEach(header => {
+    const hr = header.getBoundingClientRect();
+    let covered = null;
+    document.querySelectorAll('body *').forEach(el => {
+      if (covered || el === header || header.contains(el) ||
+          el.contains(header)) return;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return;
+      const overlapY = Math.min(r.bottom, hr.bottom) -
+        Math.max(r.top, hr.top);
+      const overlapX = Math.min(r.right, hr.right) -
+        Math.max(r.left, hr.left);
+      if (overlapY < 8 || overlapX <= 0) return;
+      const directText = Array.from(el.childNodes).some(
+        n => n.nodeType === 3 && n.textContent.trim());
+      if (!directText &&
+          !el.matches('a, button, input, select, img, [role="button"]')) {
+        return;
+      }
+      covered = {el: el, overlapY: overlapY};
+    });
+    const tall = hr.height >= vh * 0.3;
+    if (!covered && !tall) return;
+    const tag = header.tagName.toLowerCase();
+    const pos = getComputedStyle(header).position;
+    let detail = '<' + tag + '> ' + pos + ' header is ' +
+      Math.round(hr.height) + 'px tall (' +
+      Math.round(hr.height / vh * 100) + '% of the viewport height)';
+    if (covered) {
+      const text = (covered.el.textContent || '').trim()
+        .replace(/\\s+/g, ' ').slice(0, 60);
+      detail += ' and covers ' + Math.round(covered.overlapY) +
+        'px of <' + covered.el.tagName.toLowerCase() + '>' +
+        (text ? ': "' + text + '"' : '');
+    } else {
+      detail += ' and covers page content while scrolling';
+    }
+    findings.push({type: 'sticky-header', severity: 'blocker',
+      detail: detail, element: tag, px: Math.round(hr.height)});
   });
   return findings;
 }"""

@@ -6,8 +6,9 @@ Each persona is one kind of user: a viewport, a language, a text size, a
 device scale factor. The tool loads your URL in a real headless Chromium
 once per persona, takes a screenshot, and runs deterministic layout checks:
 horizontal overflow, elements sticking out of the viewport, clipped text,
-tap targets smaller than 44px, a fixed/sticky header covering content, and
-form fields under 16px (which make iOS Safari zoom in on focus).
+tap targets smaller than 44px, a fixed/sticky header covering content,
+form fields under 16px (which make iOS Safari zoom in on focus), and
+viewport tags that block pinch zoom.
 It writes a screenshot per persona, a
 `findings.json`, and a `SUMMARY.md` with blockers first.
 
@@ -57,6 +58,7 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | A button or link smaller than 44px | minor |
 | A fixed/sticky header covering content, or at least 30% of the viewport height | blocker |
 | A form field with font-size under 16px (iOS Safari zooms in on focus) | major |
+| A viewport tag blocking pinch zoom (`user-scalable=no` or `maximum-scale` under 2) | major |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
@@ -70,6 +72,13 @@ The input-zoom check judges the computed font-size of text-like inputs,
 disabled, read-only and hidden fields are skipped. The fix is a 16px
 field, not `maximum-scale=1` in the viewport tag, which stops the zoom
 by blocking pinch zoom for everyone.
+
+The viewport-zoom check flags that blocking directly: `user-scalable=no`
+(or `0`) and `maximum-scale` under 2 stop people enlarging the page to
+read it, which WCAG 1.4.4 (Resize Text) requires allowing up to 200%.
+It reports one finding per page naming every offending directive, so
+duplicate viewport tags do not hide a second restriction. A plain
+`width=device-width, initial-scale=1` tag is not flagged.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

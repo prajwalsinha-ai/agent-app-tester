@@ -7,8 +7,8 @@ headless Chromium once per persona, takes a screenshot, and runs
 deterministic in-page layout checks: horizontal overflow, elements sticking
 out of the viewport, clipped text, tap targets smaller than 44px, a
 fixed/sticky header covering page content, form fields under 16px
-(which make iOS Safari zoom the page in on focus), and viewport tags
-that block pinch zoom.
+(which make iOS Safari zoom the page in on focus), viewport tags
+that block pinch zoom, and images with no alt text.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -229,6 +229,34 @@ CHECK_JS = """() => {
         'capping zoom under 200%',
       element: 'meta', px: 0});
   }
+  // Image alt: a screen reader has nothing to announce for an image
+  // with no alt attribute, aria-label or aria-labelledby (the axe /
+  // Lighthouse image-alt rule), so it may read the file name aloud or
+  // skip the image entirely. An empty alt="" is the deliberate
+  // decorative marker and passes, as do role=presentation/none,
+  // aria-hidden and hidden images, which are removed from the
+  // accessibility tree on purpose. Image submit buttons count too:
+  // without alt they are an unlabelled control, not just a picture.
+  document.querySelectorAll('img, input[type="image"]').forEach(el => {
+    if (el.hasAttribute('alt')) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    if ((el.getAttribute('aria-labelledby') || '').trim()) return;
+    const role = (el.getAttribute('role') || '').trim().toLowerCase();
+    if (role === 'presentation' || role === 'none') return;
+    if (el.getAttribute('aria-hidden') === 'true') return;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    if (r.width === 0 || r.height === 0 || cs.display === 'none' ||
+        cs.visibility === 'hidden') return;
+    const tag = el.tagName.toLowerCase();
+    const src = (el.getAttribute('src') || '').split(/[?#]/)[0]
+      .split('/').pop().slice(0, 60);
+    findings.push({type: 'image-alt', severity: 'major',
+      detail: '<' + tag + '> has no alt text, so a screen reader ' +
+        'cannot describe it; add alt, or alt="" if it is decorative' +
+        (src ? ': "' + src + '"' : ''),
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

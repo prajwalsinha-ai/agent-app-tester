@@ -8,7 +8,8 @@ deterministic in-page layout checks: horizontal overflow, elements sticking
 out of the viewport, clipped text, tap targets smaller than 44px, a
 fixed/sticky header covering page content, form fields under 16px
 (which make iOS Safari zoom the page in on focus), viewport tags
-that block pinch zoom, and images with no alt text.
+that block pinch zoom, images with no alt text, and form fields
+with no label.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -255,6 +256,43 @@ CHECK_JS = """() => {
       detail: '<' + tag + '> has no alt text, so a screen reader ' +
         'cannot describe it; add alt, or alt="" if it is decorative' +
         (src ? ': "' + src + '"' : ''),
+      element: tag, px: 0});
+  });
+  // Form label: a field with no associated <label>, aria-label or
+  // aria-labelledby has no accessible name (the axe / Lighthouse
+  // label rule, WCAG 4.1.2), so a screen reader announces just
+  // "edit text" and clicking nearby text does not focus it. A
+  // placeholder or title alone does not count here: the placeholder
+  // vanishes once typing starts, and a title only shows on hover.
+  // Button-like inputs name themselves from their value (image
+  // inputs are covered by the image-alt check above), and hidden or
+  // aria-hidden fields are out of the accessibility tree on purpose.
+  document.querySelectorAll('input, select, textarea').forEach(el => {
+    const type = (el.type || '').toLowerCase();
+    if (['hidden', 'submit', 'button', 'reset', 'image']
+        .includes(type)) return;
+    if (el.getAttribute('aria-hidden') === 'true') return;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    if (r.width === 0 || r.height === 0 || cs.display === 'none' ||
+        cs.visibility === 'hidden') return;
+    if (el.labels && Array.from(el.labels).some(
+        l => (l.textContent || '').trim())) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const ref = document.getElementById(id);
+      return ref && (ref.textContent || '').trim();
+    })) return;
+    const tag = el.tagName.toLowerCase();
+    const hint = (el.placeholder || el.name || el.id || '')
+      .trim().slice(0, 40);
+    findings.push({type: 'form-label', severity: 'major',
+      detail: '<' + tag + (type && tag === 'input' ?
+        ' type="' + type + '"' : '') + '> has no label, so a ' +
+        'screen reader cannot name it; add a <label> or aria-label' +
+        (hint ? ': "' + hint + '"' : ''),
       element: tag, px: 0});
   });
   return findings;

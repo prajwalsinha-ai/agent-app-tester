@@ -239,6 +239,49 @@ def test_zoomable_viewport_not_flagged(browser, tmp_path):
         "maximum-scale=5") == []
 
 
+def image_alt_findings(browser, tmp_path, body_html):
+    html = f"""<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui}}
+img,input{{width:80px;height:60px}}</style></head>
+<body><main>{body_html}</main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"] if f["type"] == "image-alt"]
+
+
+def test_image_without_alt_is_image_alt(browser, tmp_path):
+    found = image_alt_findings(
+        browser, tmp_path,
+        '<img src="team-photo.jpg">'
+        '<input type="image" src="search-icon.png">')
+    assert len(found) == 2
+    assert all(f["severity"] == "major" for f in found)
+    assert "team-photo.jpg" in found[0]["detail"]
+    assert "search-icon.png" in found[1]["detail"]
+
+
+def test_alt_decorative_and_aria_images_not_flagged(browser, tmp_path):
+    assert image_alt_findings(
+        browser, tmp_path,
+        '<img src="team.jpg" alt="The team in the office">'
+        '<img src="divider.png" alt="">'
+        '<img src="chart.png" aria-label="Sales by month">'
+        '<span id="cap">Office map</span>'
+        '<img src="map.png" aria-labelledby="cap">') == []
+
+
+def test_hidden_and_presentation_images_not_flagged(browser, tmp_path):
+    assert image_alt_findings(
+        browser, tmp_path,
+        '<img src="a.png" role="presentation">'
+        '<img src="b.png" role="none">'
+        '<img src="c.png" aria-hidden="true">'
+        '<img src="d.png" style="display:none">') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

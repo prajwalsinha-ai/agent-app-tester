@@ -328,6 +328,50 @@ def test_button_like_and_hidden_fields_not_flagged(browser, tmp_path):
         '<input type="text" aria-hidden="true">') == []
 
 
+def control_name_findings(browser, tmp_path, body_html):
+    html = f"""<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui}}
+button,a,div{{display:inline-block;min-width:48px;min-height:48px}}
+img{{width:48px;height:48px}}</style></head>
+<body><main>{body_html}</main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"] if f["type"] == "control-name"]
+
+
+def test_unnamed_controls_are_control_name(browser, tmp_path):
+    found = control_name_findings(
+        browser, tmp_path,
+        '<button class="icon-close"></button>'
+        '<a href="/home"><img src="home.png" alt=""></a>'
+        '<div role="button" title="Menu"></div>')
+    assert len(found) == 3
+    assert all(f["severity"] == "major" for f in found)
+    assert "icon-close" in found[0]["detail"]
+    assert 'role="button"' in found[2]["detail"]
+
+
+def test_named_controls_not_flagged(browser, tmp_path):
+    assert control_name_findings(
+        browser, tmp_path,
+        '<button>Save</button>'
+        '<button aria-label="Close"></button>'
+        '<span id="menu-label">Menu</span>'
+        '<button aria-labelledby="menu-label"></button>'
+        '<a href="/home"><img src="home.png" alt="Home"></a>'
+        '<a href="/about">About</a>') == []
+
+
+def test_hidden_unnamed_controls_not_flagged(browser, tmp_path):
+    assert control_name_findings(
+        browser, tmp_path,
+        '<button style="display:none"></button>'
+        '<a href="/x" aria-hidden="true"></a>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

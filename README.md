@@ -64,6 +64,7 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | An image with no `alt`, `aria-label` or `aria-labelledby` | major |
 | A form field with no `<label>`, `aria-label` or `aria-labelledby` | major |
 | A button, link or ARIA command with no accessible name | major |
+| A missing, empty or malformed `lang` on `<html>` | major |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
@@ -111,6 +112,15 @@ Icon-only controls are the usual case. Visible text, `aria-label`,
 and a visually hidden span all name it; a `title` alone does not,
 since it only shows on hover and never on touch. Hidden and
 `aria-hidden` controls are skipped.
+
+The html-lang check flags a missing, empty or malformed `lang` on
+`<html>` — the axe `html-has-lang` and `html-lang-valid` rules,
+WCAG 3.1.1 — because a screen reader then cannot pick the right
+voice or pronunciation rules and falls back to the user's system
+language. Values such as `english` or `en_GB` are not BCP 47 tags
+and are flagged; `en`, `en-GB` and `zh-Hans-CN` pass. Whether a
+well-formed tag matches the actual content language cannot be
+judged automatically, so that is left alone.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

@@ -9,7 +9,8 @@ out of the viewport, clipped text, tap targets smaller than 44px, a
 fixed/sticky header covering page content, form fields under 16px
 (which make iOS Safari zoom the page in on focus), viewport tags
 that block pinch zoom, images with no alt text, form fields
-with no label, and buttons or links with no accessible name.
+with no label, buttons or links with no accessible name, and a
+missing or malformed lang on the html element.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -337,6 +338,30 @@ CHECK_JS = """() => {
         (hint ? ': "' + hint + '"' : ''),
       element: tag, px: 0});
   });
+  // Page language: without a valid lang on <html> (the axe
+  // html-has-lang / html-lang-valid rules, WCAG 3.1.1) a screen
+  // reader cannot pick the right voice or pronunciation rules and
+  // falls back to the user's system language, which can make the
+  // page unintelligible; hyphenation, spell-check and translation
+  // need it too. Empty counts as missing, and malformed values
+  // such as "english" or "en_GB" (underscore, not a BCP 47 tag)
+  // are flagged. Whether a well-formed tag matches the actual
+  // content language cannot be judged automatically, so that is
+  // left alone. One finding per page.
+  const lang = (doc.getAttribute('lang') || '').trim();
+  if (!lang) {
+    findings.push({type: 'html-lang', severity: 'major',
+      detail: '<html> has no lang attribute, so a screen reader ' +
+        'cannot tell what language the page is in; add one, ' +
+        'for example lang="en"',
+      element: 'html', px: 0});
+  } else if (!/^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$/.test(lang)) {
+    findings.push({type: 'html-lang', severity: 'major',
+      detail: '<html lang="' + lang.slice(0, 40) + '"> is not a ' +
+        'valid BCP 47 language tag, so a screen reader cannot ' +
+        'use it; use a code such as "en" or "en-GB"',
+      element: 'html', px: 0});
+  }
   return findings;
 }"""
 

@@ -8,8 +8,9 @@ once per persona, takes a screenshot, and runs deterministic layout checks:
 horizontal overflow, elements sticking out of the viewport, clipped text,
 tap targets smaller than 44px, a fixed/sticky header covering content,
 form fields under 16px (which make iOS Safari zoom in on focus),
-viewport tags that block pinch zoom, images with no alt text, and
-form fields with no label.
+viewport tags that block pinch zoom, images with no alt text,
+form fields with no label, and buttons or links with no
+accessible name.
 It writes a screenshot per persona, a
 `findings.json`, and a `SUMMARY.md` with blockers first.
 
@@ -62,6 +63,7 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | A viewport tag blocking pinch zoom (`user-scalable=no` or `maximum-scale` under 2) | major |
 | An image with no `alt`, `aria-label` or `aria-labelledby` | major |
 | A form field with no `<label>`, `aria-label` or `aria-labelledby` | major |
+| A button, link or ARIA command with no accessible name | major |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
@@ -98,6 +100,17 @@ placeholder vanishes once typing starts, and a title only shows on
 hover. Button-like inputs (`submit`, `button`, `reset`) name
 themselves from their value, image inputs are covered by the
 image-alt check, and hidden or `aria-hidden` fields are skipped.
+
+The control-name check flags a visible `<button>`, `<a href>` or
+`role="button"`/`"link"`/`"menuitem"` element with no accessible name
+— the axe `button-name`, `link-name` and `aria-command-name` rules,
+WCAG 4.1.2 — because a screen reader then announces just "button",
+and voice-control users have no words to say to activate it.
+Icon-only controls are the usual case. Visible text, `aria-label`,
+`aria-labelledby` pointing at real text, a descendant image's `alt`
+and a visually hidden span all name it; a `title` alone does not,
+since it only shows on hover and never on touch. Hidden and
+`aria-hidden` controls are skipped.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

@@ -282,6 +282,52 @@ def test_hidden_and_presentation_images_not_flagged(browser, tmp_path):
         '<img src="d.png" style="display:none">') == []
 
 
+def form_label_findings(browser, tmp_path, body_html):
+    html = f"""<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui}}
+input,select,textarea{{font-size:16px;padding:12px}}</style></head>
+<body><main>{body_html}</main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"] if f["type"] == "form-label"]
+
+
+def test_unlabelled_fields_are_form_label(browser, tmp_path):
+    found = form_label_findings(
+        browser, tmp_path,
+        '<input type="email" placeholder="Email address">'
+        '<select><option>One</option></select>'
+        '<textarea title="Notes"></textarea>')
+    assert len(found) == 3
+    assert all(f["severity"] == "major" for f in found)
+    assert 'type="email"' in found[0]["detail"]
+    assert "Email address" in found[0]["detail"]
+
+
+def test_labelled_fields_not_flagged(browser, tmp_path):
+    assert form_label_findings(
+        browser, tmp_path,
+        '<label for="email">Email</label>'
+        '<input id="email" type="email">'
+        '<label>City <input type="text"></label>'
+        '<input type="search" aria-label="Search">'
+        '<span id="notes-label">Notes</span>'
+        '<textarea aria-labelledby="notes-label"></textarea>') == []
+
+
+def test_button_like_and_hidden_fields_not_flagged(browser, tmp_path):
+    assert form_label_findings(
+        browser, tmp_path,
+        '<input type="submit" value="Go">'
+        '<input type="button" value="More">'
+        '<input type="hidden" value="x">'
+        '<input type="text" style="display:none">'
+        '<input type="text" aria-hidden="true">') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

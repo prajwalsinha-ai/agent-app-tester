@@ -525,6 +525,46 @@ def test_hidden_or_disabled_positive_tabindex_not_flagged(
         '<input type="hidden" tabindex="1">') == []
 
 
+def meta_refresh_findings(browser, tmp_path, head_extra):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Refresh page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{head_extra}
+<style>body{{margin:0;font-family:system-ui}}</style></head>
+<body><main><p>Hello</p></main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"] if f["type"] == "meta-refresh"]
+
+
+def test_delayed_meta_refresh_is_flagged(browser, tmp_path):
+    found = meta_refresh_findings(
+        browser, tmp_path,
+        '<meta http-equiv="refresh" content="30">')
+    assert len(found) == 1
+    assert found[0]["severity"] == "major"
+    assert "30 second" in found[0]["detail"]
+    assert len(meta_refresh_findings(
+        browser, tmp_path,
+        '<meta http-equiv="Refresh" '
+        'content=" 5 ; url=https://example.com/">')) == 1
+
+
+def test_no_meta_refresh_not_flagged(browser, tmp_path):
+    assert meta_refresh_findings(browser, tmp_path, "") == []
+    assert meta_refresh_findings(
+        browser, tmp_path,
+        '<meta http-equiv="content-type" content="text/html">') == []
+
+
+def test_over_20_hour_meta_refresh_not_flagged(browser, tmp_path):
+    assert meta_refresh_findings(
+        browser, tmp_path,
+        '<meta http-equiv="refresh" content="72001">') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

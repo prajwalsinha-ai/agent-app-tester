@@ -68,6 +68,7 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | A missing, empty or whitespace-only `<title>` | major |
 | An `<iframe>` or `<frame>` with no accessible name | major |
 | An element with a positive `tabindex` | major |
+| A timed `<meta http-equiv="refresh">` (over 0, up to 20 hours) | major |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
@@ -154,6 +155,15 @@ reading order. Only `tabindex="0"` (in natural order) and
 when the order feels wrong, fix the DOM order instead. Disabled
 and hidden elements are not in the tab sequence, so they are
 skipped.
+
+The meta-refresh check flags a `<meta http-equiv="refresh">` with a
+delay over 0 seconds and up to 20 hours (72000 seconds) — the axe
+`meta-refresh` rule, WCAG 2.2.1 (Timing Adjustable) — because the
+page then reloads or redirects itself on a timer the visitor cannot
+stop or extend, so screen reader users lose their place and slow
+readers may not finish in time. A delay of 0 is an immediate
+redirect and a delay over 20 hours is exempt under WCAG 2.2.1, so
+both pass; a server redirect or a normal link is the fix.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

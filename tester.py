@@ -443,6 +443,31 @@ CHECK_JS = """() => {
         'fix the DOM order instead',
       element: tag, px: 0});
   });
+  // Meta refresh: a timed <meta http-equiv="refresh"> (the axe
+  // meta-refresh rule, WCAG 2.2.1 Timing Adjustable) reloads or
+  // redirects the page on a timer the visitor cannot stop, extend
+  // or turn off, so screen reader users lose their place and slow
+  // readers may not finish before the page changes. A delay of 0
+  // is an immediate redirect (a server redirect is still better)
+  // and a delay over 20 hours (72000 seconds) is exempt under
+  // WCAG 2.2.1, so both pass; anything in between is flagged.
+  // A JavaScript timer causes the same harm but is not visible
+  // in the markup, so it is left alone.
+  document.querySelectorAll('meta[http-equiv]').forEach(el => {
+    if ((el.getAttribute('http-equiv') || '').trim().toLowerCase()
+        !== 'refresh') return;
+    const content = (el.getAttribute('content') || '').trim();
+    const match = content.match(/^(\\d+(?:\\.\\d+)?)/);
+    if (!match) return;
+    const delay = parseFloat(match[1]);
+    if (delay <= 0 || delay > 72000) return;
+    findings.push({type: 'meta-refresh', severity: 'major',
+      detail: 'Page refreshes or redirects itself after ' + delay +
+        ' second(s) via <meta http-equiv="refresh">, which the ' +
+        'visitor cannot stop or extend; use a server redirect, ' +
+        'a normal link, or let the visitor trigger the update',
+      element: 'meta', px: 0});
+  });
   return findings;
 }"""
 

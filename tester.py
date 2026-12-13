@@ -379,6 +379,43 @@ CHECK_JS = """() => {
         'descriptive <title>',
       element: 'title', px: 0});
   }
+  // Frame title: an iframe or frame with no accessible name (the
+  // axe frame-title rule, WCAG 4.1.2) is announced as just "frame",
+  // so a screen reader user must enter it and explore before knowing
+  // whether the embedded video, map or form is relevant. Unlike the
+  // controls above, a title attribute does name a frame; aria-label
+  // and aria-labelledby pointing at real text count too, while an
+  // empty or whitespace-only title does not. Hidden, aria-hidden and
+  // role=presentation/none frames are out of the accessibility tree
+  // on purpose, and 1px tracking frames are skipped. Whether a
+  // present name actually describes the embed cannot be judged
+  // automatically, so that is left alone.
+  document.querySelectorAll('iframe, frame').forEach(el => {
+    if ((el.getAttribute('title') || '').trim()) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const ref = document.getElementById(id);
+      return ref && (ref.textContent || '').trim();
+    })) return;
+    const role = (el.getAttribute('role') || '').trim().toLowerCase();
+    if (role === 'presentation' || role === 'none') return;
+    if (el.getAttribute('aria-hidden') === 'true') return;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    if (r.width <= 1 || r.height <= 1 || cs.display === 'none' ||
+        cs.visibility === 'hidden') return;
+    const tag = el.tagName.toLowerCase();
+    const src = (el.getAttribute('src') || '').split(/[?#]/)[0]
+      .slice(0, 60);
+    findings.push({type: 'frame-title', severity: 'major',
+      detail: '<' + tag + '> has no title, so a screen reader ' +
+        'cannot say what the embedded content is; add a ' +
+        'descriptive title attribute' +
+        (src ? ': "' + src + '"' : ''),
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

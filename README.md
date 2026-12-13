@@ -67,6 +67,7 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | A missing, empty or malformed `lang` on `<html>` | major |
 | A missing, empty or whitespace-only `<title>` | major |
 | An `<iframe>` or `<frame>` with no accessible name | major |
+| An element with a positive `tabindex` | major |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
@@ -142,6 +143,17 @@ or whitespace-only title does not. Hidden, `aria-hidden`,
 `role="presentation"`/`"none"` and 1px tracking frames are skipped.
 Whether a present name actually describes the embed cannot be
 judged automatically, so that is left alone.
+
+The positive-tabindex check flags a visible, enabled element with
+`tabindex` above zero — the axe `tabindex` rule, supporting WCAG
+2.4.3 (Focus Order) — because it pulls that element to the front of
+the keyboard tab sequence, ahead of everything in natural DOM
+order, so focus jumps around the page instead of following the
+reading order. Only `tabindex="0"` (in natural order) and
+`tabindex="-1"` (focusable by script, skipped by Tab) are safe;
+when the order feels wrong, fix the DOM order instead. Disabled
+and hidden elements are not in the tab sequence, so they are
+skipped.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

@@ -122,6 +122,13 @@ and are flagged; `en`, `en-GB` and `zh-Hans-CN` pass. Whether a
 well-formed tag matches the actual content language cannot be
 judged automatically, so that is left alone.
 
+The document-title check flags a missing, empty or whitespace-only
+`<title>` — the axe `document-title` rule, WCAG 2.4.2 — because a
+screen reader then has nothing to announce when the page loads or
+when switching tabs, and history, bookmarks and search results fall
+back to the URL. Whether a present title actually describes the page
+cannot be judged automatically, so that is left alone.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

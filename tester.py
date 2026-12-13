@@ -9,8 +9,9 @@ out of the viewport, clipped text, tap targets smaller than 44px, a
 fixed/sticky header covering page content, form fields under 16px
 (which make iOS Safari zoom the page in on focus), viewport tags
 that block pinch zoom, images with no alt text, form fields
-with no label, buttons or links with no accessible name, and a
-missing or malformed lang on the html element.
+with no label, buttons or links with no accessible name, a missing
+or malformed lang on the html element, and a missing or empty
+page title.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -361,6 +362,22 @@ CHECK_JS = """() => {
         'valid BCP 47 language tag, so a screen reader cannot ' +
         'use it; use a code such as "en" or "en-GB"',
       element: 'html', px: 0});
+  }
+  // Page title: with no <title>, or an empty one (the axe
+  // document-title rule, WCAG 2.4.2), a screen reader has nothing
+  // to announce when the page loads or when the user switches
+  // tabs or windows, and browser history, bookmarks and search
+  // results fall back to the URL. Whitespace-only counts as
+  // empty. Whether a present title actually describes the page
+  // cannot be judged automatically, so that is left alone.
+  // One finding per page.
+  if (!(document.title || '').trim()) {
+    findings.push({type: 'document-title', severity: 'major',
+      detail: 'Page has no <title> (or it is empty), so a screen ' +
+        'reader cannot announce what page this is and tabs, ' +
+        'history and bookmarks fall back to the URL; add a ' +
+        'descriptive <title>',
+      element: 'title', px: 0});
   }
   return findings;
 }"""

@@ -18,6 +18,7 @@ import tester
 DEMO_URL = (Path(__file__).resolve().parent / "demo-app" / "index.html").as_uri()
 
 CLEAN_HTML = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Clean page</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>body{margin:0;font-family:system-ui}button{padding:14px 24px;font-size:16px}</style>
 </head><body><main><h1>Hello</h1><p>A short clean page.</p>
@@ -405,6 +406,38 @@ def test_valid_html_lang_not_flagged(browser, tmp_path):
                   ' lang="zh-Hans-CN"'):
         assert html_lang_findings(browser, tmp_path, attrs) == []
 
+
+def document_title_findings(browser, tmp_path, head_extra):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{head_extra}
+<style>body{{margin:0;font-family:system-ui}}</style></head>
+<body><main><p>Hello</p></main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "document-title"]
+
+
+def test_missing_document_title_is_flagged(browser, tmp_path):
+    found = document_title_findings(browser, tmp_path, "")
+    assert len(found) == 1
+    assert found[0]["severity"] == "major"
+    assert "no <title>" in found[0]["detail"]
+
+
+def test_empty_document_title_is_flagged(browser, tmp_path):
+    assert len(document_title_findings(
+        browser, tmp_path, "<title></title>")) == 1
+    assert len(document_title_findings(
+        browser, tmp_path, "<title>   </title>")) == 1
+
+
+def test_present_document_title_not_flagged(browser, tmp_path):
+    assert document_title_findings(
+        browser, tmp_path, "<title>Hello page</title>") == []
 
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"

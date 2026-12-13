@@ -439,6 +439,51 @@ def test_present_document_title_not_flagged(browser, tmp_path):
     assert document_title_findings(
         browser, tmp_path, "<title>Hello page</title>") == []
 
+
+def frame_title_findings(browser, tmp_path, body_extra):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Frame page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui}}
+iframe{{width:300px;height:200px;border:0}}</style></head>
+<body><main><p>Hello</p>{body_extra}</main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"] if f["type"] == "frame-title"]
+
+
+def test_untitled_iframe_is_flagged(browser, tmp_path):
+    found = frame_title_findings(
+        browser, tmp_path, '<iframe src="about:blank"></iframe>')
+    assert len(found) == 1
+    assert found[0]["severity"] == "major"
+    assert "no title" in found[0]["detail"]
+    assert len(frame_title_findings(
+        browser, tmp_path,
+        '<iframe src="about:blank" title="  "></iframe>')) == 1
+
+
+def test_named_iframe_not_flagged(browser, tmp_path):
+    for extra in (
+            '<iframe src="about:blank" title="Video player"></iframe>',
+            '<iframe src="about:blank" aria-label="Map"></iframe>',
+            '<span id="cap">Signup form</span>'
+            '<iframe src="about:blank" aria-labelledby="cap"></iframe>'):
+        assert frame_title_findings(browser, tmp_path, extra) == []
+
+
+def test_hidden_iframe_not_flagged(browser, tmp_path):
+    assert frame_title_findings(
+        browser, tmp_path,
+        '<iframe src="about:blank" style="display:none"></iframe>'
+        '<iframe src="about:blank" aria-hidden="true"></iframe>'
+        '<iframe src="about:blank" role="presentation"></iframe>'
+        '<iframe src="about:blank" '
+        'style="width:1px;height:1px"></iframe>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

@@ -416,6 +416,33 @@ CHECK_JS = """() => {
         (src ? ': "' + src + '"' : ''),
       element: tag, px: 0});
   });
+  // Positive tabindex: a tabindex above zero (the axe tabindex
+  // rule, supporting WCAG 2.4.3 Focus Order) pulls that element to
+  // the front of the keyboard tab sequence, ahead of everything in
+  // natural DOM order, so focus jumps around the page instead of
+  // following the reading order, and the order breaks again the
+  // next time an element is added. Only 0 (in natural order) and
+  // -1 (focusable by script, skipped by Tab) are safe; fix the
+  // DOM order instead. Disabled and hidden elements are not in
+  // the tab sequence, so they are skipped.
+  document.querySelectorAll('[tabindex]').forEach(el => {
+    const raw = (el.getAttribute('tabindex') || '').trim();
+    if (!/^[+-]?\\d+$/.test(raw)) return;
+    const value = parseInt(raw, 10);
+    if (value <= 0) return;
+    if (el.disabled) return;
+    if ((el.getAttribute('type') || '').toLowerCase() === 'hidden')
+      return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'positive-tabindex', severity: 'major',
+      detail: '<' + tag + '> has tabindex="' + value + '", which ' +
+        'pulls it to the front of the keyboard tab order ahead of ' +
+        'the natural reading order; use tabindex="0" or "-1" and ' +
+        'fix the DOM order instead',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

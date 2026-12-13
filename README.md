@@ -65,6 +65,8 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | A form field with no `<label>`, `aria-label` or `aria-labelledby` | major |
 | A button, link or ARIA command with no accessible name | major |
 | A missing, empty or malformed `lang` on `<html>` | major |
+| A missing, empty or whitespace-only `<title>` | major |
+| An `<iframe>` or `<frame>` with no accessible name | major |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
@@ -128,6 +130,18 @@ screen reader then has nothing to announce when the page loads or
 when switching tabs, and history, bookmarks and search results fall
 back to the URL. Whether a present title actually describes the page
 cannot be judged automatically, so that is left alone.
+
+The frame-title check flags a visible `<iframe>` or `<frame>` with
+no accessible name — the axe `frame-title` rule, WCAG 4.1.2 —
+because a screen reader then announces just "frame", and the user
+must enter the embed and explore it before knowing whether the
+video, map or form inside is relevant. Unlike other controls, a
+`title` attribute does name a frame; `aria-label` and
+`aria-labelledby` pointing at real text count too, while an empty
+or whitespace-only title does not. Hidden, `aria-hidden`,
+`role="presentation"`/`"none"` and 1px tracking frames are skipped.
+Whether a present name actually describes the embed cannot be
+judged automatically, so that is left alone.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

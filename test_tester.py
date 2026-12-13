@@ -484,6 +484,47 @@ def test_hidden_iframe_not_flagged(browser, tmp_path):
         'style="width:1px;height:1px"></iframe>') == []
 
 
+def positive_tabindex_findings(browser, tmp_path, body_extra):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Tabindex page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui}}</style></head>
+<body><main><p>Hello</p>{body_extra}</main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "positive-tabindex"]
+
+
+def test_positive_tabindex_is_flagged(browser, tmp_path):
+    found = positive_tabindex_findings(
+        browser, tmp_path,
+        '<button tabindex="2">Jump first</button>'
+        '<a href="#x" tabindex=" 5 ">Later link</a>')
+    assert len(found) == 2
+    assert found[0]["severity"] == "major"
+    assert 'tabindex="2"' in found[0]["detail"]
+
+
+def test_zero_and_negative_tabindex_not_flagged(browser, tmp_path):
+    assert positive_tabindex_findings(
+        browser, tmp_path,
+        '<button tabindex="0">Natural</button>'
+        '<div tabindex="-1">Script focus</div>'
+        '<button>No tabindex</button>') == []
+
+
+def test_hidden_or_disabled_positive_tabindex_not_flagged(
+        browser, tmp_path):
+    assert positive_tabindex_findings(
+        browser, tmp_path,
+        '<button tabindex="1" disabled>Disabled</button>'
+        '<button tabindex="1" style="display:none">Hidden</button>'
+        '<input type="hidden" tabindex="1">') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

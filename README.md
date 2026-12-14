@@ -177,6 +177,19 @@ control, and anything inside an `inert` subtree pass, as does an
 `inert` on the hidden container, or dropping `aria-hidden` if the
 content is meant to be used.
 
+The duplicate-id check flags an `id` value used more than once when
+a `<label for>` or an ARIA id-reference attribute
+(`aria-labelledby`, `aria-describedby`, `aria-controls`,
+`aria-owns`, `aria-activedescendant`, `aria-flowto`,
+`aria-details`, `aria-errormessage`) points at it — the axe
+`duplicate-id-aria` rule, WCAG 4.1.2 — because references resolve
+to the first match in document order, so a later field loses its
+label or is announced with another component's description.
+Repeated components with a hardcoded `id` are the usual cause;
+generate a unique id per instance. Unreferenced duplicates pass:
+they are invalid HTML but break no relationship, and WCAG 2.2
+retired the parsing criterion that used to cover them.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

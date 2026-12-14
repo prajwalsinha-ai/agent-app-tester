@@ -565,6 +565,53 @@ def test_over_20_hour_meta_refresh_not_flagged(browser, tmp_path):
         '<meta http-equiv="refresh" content="72001">') == []
 
 
+def aria_hidden_focus_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Hidden page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui}}
+a,button{{display:inline-block;min-width:44px;min-height:44px}}</style>
+</head><body><main>{body}</main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-hidden-focus"]
+
+
+def test_focusable_inside_aria_hidden_is_flagged(browser, tmp_path):
+    found = aria_hidden_focus_findings(
+        browser, tmp_path,
+        '<div aria-hidden="true"><a href="#x">Hidden link</a>'
+        '<button>Hidden button</button></div>'
+        '<button aria-hidden="true">Self hidden</button>'
+        '<a href="#y">Visible link</a>')
+    assert len(found) == 3
+    assert found[0]["severity"] == "major"
+    assert "Hidden link" in found[0]["detail"]
+
+
+def test_aria_hidden_without_focusable_not_flagged(browser, tmp_path):
+    assert aria_hidden_focus_findings(
+        browser, tmp_path,
+        '<span aria-hidden="true">*</span>'
+        '<div aria-hidden="true"><p>Decorative copy</p></div>'
+        '<a href="#y">Visible link</a>') == []
+
+
+def test_removed_from_tab_order_not_flagged(browser, tmp_path):
+    assert aria_hidden_focus_findings(
+        browser, tmp_path,
+        '<div aria-hidden="true">'
+        '<a href="#x" tabindex="-1">Skipped link</a>'
+        '<button disabled>Disabled</button>'
+        '<button style="display:none">Not rendered</button>'
+        '<input type="hidden"></div>'
+        '<div aria-hidden="true" inert>'
+        '<a href="#z">Inert link</a></div>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

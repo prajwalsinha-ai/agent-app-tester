@@ -10,8 +10,10 @@ fixed/sticky header covering page content, form fields under 16px
 (which make iOS Safari zoom the page in on focus), viewport tags
 that block pinch zoom, images with no alt text, form fields
 with no label, buttons or links with no accessible name, a missing
-or malformed lang on the html element, and a missing or empty
-page title.
+or malformed lang on the html element, a missing or empty page
+title, frames with no title, positive tabindex, timed meta
+refresh, focusable elements inside aria-hidden, and duplicate ids
+that a label or ARIA attribute points at.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -515,6 +517,48 @@ CHECK_JS = """() => {
         'container, tabindex="-1" to the control, or remove ' +
         'aria-hidden' + (text ? ': "' + text + '"' : ''),
       element: tag, px: 0});
+  });
+  // Duplicate id: when two elements share an id and something points
+  // at that id, the reference resolves to the first match in document
+  // order (the axe duplicate-id-aria rule, WCAG 4.1.2), so a label
+  // can bind to the wrong field and aria-labelledby or
+  // aria-describedby can announce another component's text. Repeated
+  // components with a hardcoded id are the usual cause. Only
+  // referenced duplicates are flagged: an unreferenced duplicate is
+  // invalid HTML but breaks no relationship, and WCAG 2.2 retired
+  // the parsing criterion that used to cover it. One finding per
+  // duplicated id, naming what references it.
+  const idCounts = new Map();
+  document.querySelectorAll('[id]').forEach(el => {
+    const id = el.getAttribute('id');
+    if (id) idCounts.set(id, (idCounts.get(id) || 0) + 1);
+  });
+  const idRefs = new Map();
+  const noteRef = (id, via) => {
+    if (!id || !(idCounts.get(id) > 1)) return;
+    if (!idRefs.has(id)) idRefs.set(id, new Set());
+    idRefs.get(id).add(via);
+  };
+  document.querySelectorAll('label[for]').forEach(el =>
+    noteRef(el.getAttribute('for'), 'label for'));
+  ['aria-labelledby', 'aria-describedby', 'aria-controls',
+   'aria-owns', 'aria-flowto', 'aria-details', 'aria-errormessage']
+    .forEach(attr => {
+      document.querySelectorAll('[' + attr + ']').forEach(el =>
+        (el.getAttribute(attr) || '').trim().split(/\\s+/)
+          .forEach(id => noteRef(id, attr)));
+    });
+  document.querySelectorAll('[aria-activedescendant]').forEach(el =>
+    noteRef((el.getAttribute('aria-activedescendant') || '').trim(),
+      'aria-activedescendant'));
+  idRefs.forEach((vias, id) => {
+    findings.push({type: 'duplicate-id', severity: 'major',
+      detail: 'id="' + id.slice(0, 40) + '" is used ' +
+        idCounts.get(id) + ' times and referenced by ' +
+        Array.from(vias).join(', ') + ', but references resolve ' +
+        'to the first match, so the later elements lose their ' +
+        'label or get the wrong description; make each id unique',
+      element: 'id', px: 0});
   });
   return findings;
 }"""

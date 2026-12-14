@@ -652,6 +652,53 @@ def test_unique_and_unreferenced_ids_not_flagged(browser, tmp_path):
         '<div id="card">One</div><div id="card">Two</div>') == []
 
 
+def autocomplete_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Autocomplete page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui}}
+input,select,textarea{{display:block;min-width:44px;min-height:44px;
+font-size:16px}}</style>
+</head><body><main>{body}</main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "autocomplete-valid"]
+
+
+def test_invalid_autocomplete_is_flagged(browser, tmp_path):
+    found = autocomplete_findings(
+        browser, tmp_path,
+        '<input type="email" aria-label="Email" '
+        'autocomplete="email-address">'
+        '<input type="text" aria-label="First name" '
+        'autocomplete="given name">'
+        '<input type="text" aria-label="Home name" '
+        'autocomplete="home name">')
+    assert len(found) == 3
+    assert found[0]["severity"] == "major"
+    assert 'autocomplete="email-address"' in found[0]["detail"]
+
+
+def test_valid_autocomplete_not_flagged(browser, tmp_path):
+    assert autocomplete_findings(
+        browser, tmp_path,
+        '<input type="email" aria-label="Email" '
+        'autocomplete="work email">'
+        '<input type="tel" aria-label="Phone" '
+        'autocomplete="mobile tel">'
+        '<input type="text" aria-label="Street" '
+        'autocomplete="section-blue shipping street-address">'
+        '<input type="text" aria-label="User" '
+        'autocomplete="username webauthn">'
+        '<input type="text" aria-label="Search" autocomplete="off">'
+        '<input type="text" aria-label="No token">'
+        '<input type="text" aria-label="Disabled" '
+        'autocomplete="bogus" disabled>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

@@ -190,6 +190,20 @@ generate a unique id per instance. Unreferenced duplicates pass:
 they are invalid HTML but break no relationship, and WCAG 2.2
 retired the parsing criterion that used to cover them.
 
+The autocomplete-valid check flags a field whose `autocomplete`
+value is not a valid autofill token sequence — the axe
+`autocomplete-valid` rule, WCAG 1.3.5 (Identify Input Purpose) —
+because the browser and assistive technology then cannot tell what
+the field collects, so autofill silently fails; a misspelling such
+as `email-address` or `given name` is the usual cause. The grammar
+is an optional `section-*`, then `shipping` or `billing`, then a
+contact type (`home`, `work`, `mobile`, `fax`, `pager`, only
+before `email`, `impp` or `tel*`), then the field name, then an
+optional `webauthn`. A missing `autocomplete` is not flagged:
+whether a field collects information about the user cannot be
+judged automatically. `on` and `off` alone, disabled fields, and
+hidden or fixed-value input types are skipped.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

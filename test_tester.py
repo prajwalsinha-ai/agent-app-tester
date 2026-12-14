@@ -612,6 +612,46 @@ def test_removed_from_tab_order_not_flagged(browser, tmp_path):
         '<a href="#z">Inert link</a></div>') == []
 
 
+def duplicate_id_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Duplicate page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui}}
+input{{display:block;min-width:44px;min-height:44px;font-size:16px}}</style>
+</head><body><main>{body}</main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "duplicate-id"]
+
+
+def test_referenced_duplicate_id_is_flagged(browser, tmp_path):
+    found = duplicate_id_findings(
+        browser, tmp_path,
+        '<label for="email">First email</label>'
+        '<input id="email" type="email">'
+        '<label for="email">Second email</label>'
+        '<input id="email" type="email">'
+        '<span id="hint">First hint</span><span id="hint">Second</span>'
+        '<input type="text" aria-label="Name" '
+        'aria-describedby="hint">')
+    assert len(found) == 2
+    assert found[0]["severity"] == "major"
+    assert 'id="email" is used 2 times' in found[0]["detail"]
+    assert "label for" in found[0]["detail"]
+    assert "aria-describedby" in found[1]["detail"]
+
+
+def test_unique_and_unreferenced_ids_not_flagged(browser, tmp_path):
+    assert duplicate_id_findings(
+        browser, tmp_path,
+        '<label for="email">Email</label>'
+        '<input id="email" type="email">'
+        '<div id="card">One</div><div id="card">Two</div>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

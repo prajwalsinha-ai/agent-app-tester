@@ -165,6 +165,18 @@ readers may not finish in time. A delay of 0 is an immediate
 redirect and a delay over 20 hours is exempt under WCAG 2.2.1, so
 both pass; a server redirect or a normal link is the fix.
 
+The aria-hidden-focus check flags a link, button, field or other
+Tab-reachable element inside `aria-hidden="true"` — the axe
+`aria-hidden-focus` rule, WCAG 4.1.2 — because `aria-hidden`
+removes the subtree from the accessibility tree but not from the
+keyboard tab order, so the control gets focus without being
+announced. Closed drawers and off-screen carousel slides are the
+usual cause. A negative `tabindex`, a disabled or unrendered
+control, and anything inside an `inert` subtree pass, as does an
+`aria-hidden` icon with nothing focusable in it; the fix is
+`inert` on the hidden container, or dropping `aria-hidden` if the
+content is meant to be used.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

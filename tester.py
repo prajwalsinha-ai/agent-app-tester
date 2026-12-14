@@ -13,8 +13,9 @@ with no label, buttons or links with no accessible name, a missing
 or malformed lang on the html element, a missing or empty page
 title, frames with no title, positive tabindex, timed meta
 refresh, focusable elements inside aria-hidden, duplicate ids
-that a label or ARIA attribute points at, and autocomplete values
-that are not valid autofill tokens.
+that a label or ARIA attribute points at, autocomplete values
+that are not valid autofill tokens, and interactive controls
+nested inside other interactive controls.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -629,6 +630,71 @@ CHECK_JS = """() => {
         'tell what the field collects and autofill fails; use a ' +
         'standard value such as "email", "given-name" or ' +
         '"street-address"' + (hint ? ': "' + hint + '"' : ''),
+      element: tag, px: 0});
+  });
+  // Nested interactive: a focusable control inside a link, button
+  // or ARIA command whose content is flattened into its accessible
+  // name (the axe nested-interactive rule, WCAG 4.1.2) is not
+  // announced as a separate control, yet it still takes keyboard
+  // focus, so people land on something with no name or role and
+  // activation is unpredictable. A close button inside a tab and
+  // a button inside a clickable card link are the usual causes.
+  // Only a reachable inner control counts: disabled, hidden-type,
+  // negative-tabindex and unrendered inners pass, as do siblings
+  // and a plain label wrapping its field (a label is not itself
+  // a command). One finding per inner control, naming its closest
+  // interactive ancestor; the fix is making the controls siblings.
+  const outerSel = 'a[href], button, [role="button"], ' +
+    '[role="link"], [role="checkbox"], [role="radio"], ' +
+    '[role="switch"], [role="tab"], [role="menuitem"], ' +
+    '[role="menuitemcheckbox"], [role="menuitemradio"], ' +
+    '[role="option"]';
+  const innerSel = 'a[href], button, input, select, textarea, ' +
+    'summary, [contenteditable], [tabindex], [role="button"], ' +
+    '[role="link"], [role="checkbox"], [role="radio"], ' +
+    '[role="switch"], [role="tab"], [role="menuitem"], ' +
+    '[role="menuitemcheckbox"], [role="menuitemradio"], ' +
+    '[role="option"]';
+  const rendered = el => {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return false;
+    return !(el.checkVisibility &&
+      !el.checkVisibility({checkVisibilityCSS: true}));
+  };
+  document.querySelectorAll(innerSel).forEach(el => {
+    if (el.disabled) return;
+    if ((el.getAttribute('type') || '').toLowerCase() === 'hidden')
+      return;
+    if (['presentation', 'none'].includes(
+        (el.getAttribute('role') || '').toLowerCase())) return;
+    const tab = (el.getAttribute('tabindex') || '').trim();
+    if (/^[+-]?\d+$/.test(tab) && parseInt(tab, 10) < 0) return;
+    if (el.getAttribute('contenteditable') === 'false' &&
+        !el.hasAttribute('tabindex') &&
+        !el.matches('a[href], button, input, select, textarea, ' +
+          'summary')) return;
+    if (!rendered(el)) return;
+    let outer = el.parentElement;
+    while (outer && !outer.matches(outerSel)) {
+      outer = outer.parentElement;
+    }
+    if (!outer || !rendered(outer)) return;
+    if (['presentation', 'none'].includes(
+        (outer.getAttribute('role') || '').toLowerCase())) return;
+    const tag = el.tagName.toLowerCase();
+    const outerTag = outer.tagName.toLowerCase();
+    const outerRole = (outer.getAttribute('role') || '').trim();
+    const text = (el.textContent || el.value ||
+      el.getAttribute('aria-label') || '').trim()
+      .replace(/\s+/g, ' ').slice(0, 40);
+    findings.push({type: 'nested-interactive', severity: 'major',
+      detail: '<' + tag + '> is nested inside <' + outerTag +
+        (outerRole ? ' role="' + outerRole + '"' : '') +
+        '>, so it is flattened into that control\\'s name and ' +
+        'not announced separately, yet it still takes keyboard ' +
+        'focus; make the two controls siblings' +
+        (text ? ': "' + text + '"' : ''),
       element: tag, px: 0});
   });
   return findings;

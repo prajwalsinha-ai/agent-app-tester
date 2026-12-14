@@ -12,8 +12,9 @@ that block pinch zoom, images with no alt text, form fields
 with no label, buttons or links with no accessible name, a missing
 or malformed lang on the html element, a missing or empty page
 title, frames with no title, positive tabindex, timed meta
-refresh, focusable elements inside aria-hidden, and duplicate ids
-that a label or ARIA attribute points at.
+refresh, focusable elements inside aria-hidden, duplicate ids
+that a label or ARIA attribute points at, and autocomplete values
+that are not valid autofill tokens.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -559,6 +560,76 @@ CHECK_JS = """() => {
         'to the first match, so the later elements lose their ' +
         'label or get the wrong description; make each id unique',
       element: 'id', px: 0});
+  });
+  // Autocomplete value: a present autocomplete attribute that is not
+  // a valid autofill token sequence (the axe autocomplete-valid
+  // rule, WCAG 1.3.5 Identify Input Purpose) tells the browser and
+  // assistive technology nothing about what the field collects, so
+  // autofill and personalisation silently fail; a misspelling such
+  // as "email-address" or "given name" is the usual cause. The
+  // grammar is an optional section-*, then shipping or billing,
+  // then a contact type (home, work, mobile, fax, pager, only
+  // before email, impp or tel*), then the field name, then an
+  // optional webauthn. A missing autocomplete is not flagged:
+  // whether a field collects information about the user cannot be
+  // judged automatically. on and off alone, disabled fields, and
+  // hidden or fixed-value input types are skipped.
+  const autofillFields = new Set(['name', 'honorific-prefix',
+    'given-name', 'additional-name', 'family-name',
+    'honorific-suffix', 'nickname', 'email', 'username',
+    'new-password', 'current-password', 'one-time-code',
+    'organization-title', 'organization', 'street-address',
+    'address-line1', 'address-line2', 'address-line3',
+    'address-level4', 'address-level3', 'address-level2',
+    'address-level1', 'country', 'country-name', 'postal-code',
+    'cc-name', 'cc-given-name', 'cc-additional-name',
+    'cc-family-name', 'cc-number', 'cc-exp', 'cc-exp-month',
+    'cc-exp-year', 'cc-csc', 'cc-type', 'transaction-currency',
+    'transaction-amount', 'language', 'bday', 'bday-day',
+    'bday-month', 'bday-year', 'sex', 'url', 'photo', 'tel',
+    'tel-country-code', 'tel-national', 'tel-area-code',
+    'tel-local', 'tel-local-prefix', 'tel-local-suffix',
+    'tel-extension', 'impp']);
+  document.querySelectorAll(
+      'input[autocomplete], select[autocomplete], ' +
+      'textarea[autocomplete]').forEach(el => {
+    const raw = (el.getAttribute('autocomplete') || '').trim();
+    if (!raw || el.disabled) return;
+    const type = (el.type || '').toLowerCase();
+    if (['hidden', 'button', 'submit', 'reset', 'image',
+        'checkbox', 'radio', 'file'].includes(type)) return;
+    if (el.getAttribute('aria-hidden') === 'true') return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return;
+    const tokens = raw.toLowerCase().split(/\\s+/);
+    if (tokens.length === 1 &&
+        (tokens[0] === 'on' || tokens[0] === 'off')) return;
+    let i = 0;
+    if (tokens[i] && tokens[i].startsWith('section-') &&
+        tokens[i].length > 'section-'.length) i++;
+    if (tokens[i] === 'shipping' || tokens[i] === 'billing') i++;
+    let contact = null;
+    if (['home', 'work', 'mobile', 'fax', 'pager']
+        .includes(tokens[i])) contact = tokens[i++];
+    const field = tokens[i++];
+    let valid = autofillFields.has(field);
+    if (valid && contact &&
+        !(field === 'email' || field === 'impp' ||
+          field === 'tel' || field.startsWith('tel-'))) {
+      valid = false;
+    }
+    if (valid && tokens[i] === 'webauthn') i++;
+    if (i !== tokens.length) valid = false;
+    if (valid) return;
+    const tag = el.tagName.toLowerCase();
+    const hint = (el.name || el.id || '').trim().slice(0, 40);
+    findings.push({type: 'autocomplete-valid', severity: 'major',
+      detail: '<' + tag + '> autocomplete="' + raw.slice(0, 40) +
+        '" is not a valid autofill token, so the browser cannot ' +
+        'tell what the field collects and autofill fails; use a ' +
+        'standard value such as "email", "given-name" or ' +
+        '"street-address"' + (hint ? ': "' + hint + '"' : ''),
+      element: tag, px: 0});
   });
   return findings;
 }"""

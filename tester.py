@@ -468,6 +468,54 @@ CHECK_JS = """() => {
         'a normal link, or let the visitor trigger the update',
       element: 'meta', px: 0});
   });
+  // Aria-hidden focus: aria-hidden="true" removes a subtree from
+  // the accessibility tree but not from the keyboard tab order
+  // (the axe aria-hidden-focus rule, WCAG 4.1.2), so a keyboard
+  // or screen reader user can tab onto a link, button or field
+  // that is announced as nothing. Closed drawers and off-screen
+  // carousel slides are the usual cause. A control taken out of
+  // the tab order with a negative tabindex, a disabled or hidden
+  // control, and anything inside an inert subtree are fine, as
+  // is an aria-hidden icon with nothing focusable in it. One
+  // finding per focusable element, even under nested aria-hidden
+  // containers. The fix is inert on the container, hiding it
+  // from everyone, or dropping aria-hidden if it is usable.
+  document.querySelectorAll(
+      'a[href], button, input, select, textarea, summary, iframe, ' +
+      'audio[controls], video[controls], [contenteditable], ' +
+      '[tabindex]').forEach(el => {
+    if (!el.closest('[aria-hidden="true"]')) return;
+    if (el.closest('[inert]')) return;
+    if (el.disabled) return;
+    if ((el.getAttribute('type') || '').toLowerCase() === 'hidden')
+      return;
+    if (el.getAttribute('contenteditable') === 'false' &&
+        !el.hasAttribute('tabindex')) return;
+    const tab = (el.getAttribute('tabindex') || '').trim();
+    if (/^[+-]?\\d+$/.test(tab) && parseInt(tab, 10) < 0) return;
+    const nativeFocusable = el.matches(
+      'a[href], button, input, select, textarea, summary, iframe, ' +
+      'audio[controls], video[controls]') ||
+      (el.hasAttribute('contenteditable') &&
+       el.getAttribute('contenteditable') !== 'false');
+    if (!nativeFocusable && !/^[+-]?\\d+$/.test(tab)) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (el.checkVisibility &&
+        !el.checkVisibility({checkVisibilityCSS: true})) return;
+    const tag = el.tagName.toLowerCase();
+    const text = (el.textContent || el.value ||
+      el.getAttribute('aria-label') || '').trim()
+      .replace(/\\s+/g, ' ').slice(0, 40);
+    findings.push({type: 'aria-hidden-focus', severity: 'major',
+      detail: '<' + tag + '> is inside aria-hidden="true" but ' +
+        'still reachable with the Tab key, so it is focused ' +
+        'without being announced; add inert to the hidden ' +
+        'container, tabindex="-1" to the control, or remove ' +
+        'aria-hidden' + (text ? ': "' + text + '"' : ''),
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

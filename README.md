@@ -204,6 +204,17 @@ whether a field collects information about the user cannot be
 judged automatically. `on` and `off` alone, disabled fields, and
 hidden or fixed-value input types are skipped.
 
+The nested-interactive check flags a focusable control inside a
+link, button or ARIA command (`role="button"`, `"link"`, `"tab"`,
+`"checkbox"` and similar) — the axe `nested-interactive` rule,
+WCAG 4.1.2 — because the inner control is flattened into the
+outer control's accessible name and is not announced separately,
+yet it still takes keyboard focus. A close button inside a tab
+and a button inside a clickable card link are the usual causes;
+make the two controls siblings. Disabled, hidden, negative-
+`tabindex` and unrendered inner controls pass, as does a plain
+`<label>` wrapping its field.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

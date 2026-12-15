@@ -815,6 +815,44 @@ def test_sequential_and_rising_headings_not_flagged(browser, tmp_path):
         '<h3>Still one below the last announced heading</h3>') == []
 
 
+def heading_one_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Heading one page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body><main>{body}</main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "page-has-heading-one"]
+
+
+def test_page_without_heading_one_is_flagged(browser, tmp_path):
+    found = heading_one_findings(
+        browser, tmp_path,
+        '<h2>Starts at level two</h2><p>Body text.</p>'
+        '<h1 style="display:none">Hidden title</h1>'
+        '<div aria-hidden="true"><h1>Not announced</h1></div>')
+    assert len(found) == 1
+    assert found[0]["severity"] == "minor"
+    assert "no level-one heading" in found[0]["detail"]
+
+
+def test_page_with_heading_one_not_flagged(browser, tmp_path):
+    assert heading_one_findings(
+        browser, tmp_path, '<h1>Welcome</h1><h2>Section</h2>') == []
+    assert heading_one_findings(
+        browser, tmp_path,
+        '<div role="heading" aria-level="1">Welcome</div>') == []
+    # A visually hidden h1 is still announced, so it counts.
+    assert heading_one_findings(
+        browser, tmp_path,
+        '<h1 style="position:absolute;width:1px;height:1px;'
+        'overflow:hidden;clip:rect(0 0 0 0)">Welcome</h1>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

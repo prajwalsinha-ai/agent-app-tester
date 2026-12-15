@@ -15,8 +15,8 @@ title, frames with no title, positive tabindex, timed meta
 refresh, focusable elements inside aria-hidden, duplicate ids
 that a label or ARIA attribute points at, autocomplete values
 that are not valid autofill tokens, interactive controls
-nested inside other interactive controls, empty headings, and
-headings that skip a level.
+nested inside other interactive controls, empty headings,
+headings that skip a level, and pages with no level-one heading.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -783,6 +783,42 @@ CHECK_JS = """() => {
     }
     prevLevel = level;
   });
+  // Page has heading one: with no level-one heading, screen
+  // reader users cannot jump straight to the start of the main
+  // content or hear what the page is about. This is the axe
+  // page-has-heading-one rule; like heading-order it is a best
+  // practice rather than a WCAG failure on its own, hence minor.
+  // An announced h1 counts, as does role="heading" with
+  // aria-level="1" (a valid aria-level also overrides an h1-h6,
+  // as in heading-order above). A heading removed from the
+  // accessibility tree (aria-hidden, role presentation/none,
+  // display:none, visibility:hidden) does not count, while a
+  // visually hidden h1 does. An empty h1 still counts here; the
+  // empty-heading check flags it separately. One finding per
+  // page. Headings inside iframes are not seen, since the checks
+  // run in the main document only.
+  const hasHeadingOne = Array.from(document.querySelectorAll(
+      'h1, h2, h3, h4, h5, h6, [role="heading"]')).some(el => {
+    const role = (el.getAttribute('role') || '').trim().toLowerCase();
+    if (role === 'presentation' || role === 'none') return false;
+    if (el.closest('[aria-hidden="true"]')) return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return false;
+    const tag = el.tagName.toLowerCase();
+    const ariaLevel = parseInt(el.getAttribute('aria-level'), 10);
+    const level = Number.isInteger(ariaLevel) && ariaLevel >= 1 ?
+      ariaLevel : (/^h[1-6]$/.test(tag) ? Number(tag.slice(1)) : 2);
+    return level === 1;
+  });
+  if (!hasHeadingOne) {
+    findings.push({type: 'page-has-heading-one', severity: 'minor',
+      detail: 'page has no level-one heading, so a screen reader ' +
+        'user cannot jump straight to the main content; make ' +
+        'the page title an <h1> (visually hidden if the design ' +
+        'has no room for it) and set its size with CSS',
+      element: 'html', px: 0});
+  }
   return findings;
 }"""
 

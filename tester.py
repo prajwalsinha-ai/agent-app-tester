@@ -697,6 +697,53 @@ CHECK_JS = """() => {
         (text ? ': "' + text + '"' : ''),
       element: tag, px: 0});
   });
+  // Empty heading: an h1-h6 or role="heading" with no accessible
+  // text (the axe empty-heading rule, supporting WCAG 2.4.6
+  // Headings and Labels) is a blank stop for screen reader users
+  // navigating by headings, announced as just "heading level 2".
+  // Leftover CMS heading blocks, headings used only for spacing,
+  // and a logo heading whose image has empty alt are the usual
+  // causes. Visible or visually hidden text, aria-label,
+  // aria-labelledby pointing at real text, a title, and a
+  // descendant image alt all name it. Headings removed from the
+  // accessibility tree (aria-hidden, role presentation/none,
+  // display:none, visibility:hidden) pass, since they are not
+  // announced at all. Text inside an aria-hidden descendant does
+  // not count, because that subtree is not announced either.
+  document.querySelectorAll(
+      'h1, h2, h3, h4, h5, h6, [role="heading"]').forEach(el => {
+    const role = (el.getAttribute('role') || '').trim().toLowerCase();
+    if (role === 'presentation' || role === 'none') return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const ref = document.getElementById(id);
+      return ref && (ref.textContent || '').trim();
+    })) return;
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll('[aria-hidden="true"]')
+      .forEach(n => n.remove());
+    if ((clone.textContent || '').trim()) return;
+    const imgAlt = Array.from(clone.querySelectorAll('img'))
+      .some(img => (img.getAttribute('alt') || '').trim() ||
+        (img.getAttribute('aria-label') || '').trim());
+    if (imgAlt) return;
+    const tag = el.tagName.toLowerCase();
+    const level = /^h[1-6]$/.test(tag) ? tag.slice(1) :
+      (el.getAttribute('aria-level') || '2');
+    findings.push({type: 'empty-heading', severity: 'major',
+      detail: '<' + tag + '> heading level ' + level + ' has no ' +
+        'text, so a screen reader announces a blank heading; ' +
+        'add heading text, give a logo image alt text, or ' +
+        'remove the empty heading and use CSS spacing instead',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

@@ -215,6 +215,19 @@ make the two controls siblings. Disabled, hidden, negative-
 `tabindex` and unrendered inner controls pass, as does a plain
 `<label>` wrapping its field.
 
+The empty-heading check flags an `h1` to `h6` or `role="heading"`
+with no accessible text — the axe `empty-heading` rule, supporting
+WCAG 2.4.6 (Headings and Labels) — because screen reader users
+navigating by headings land on a blank stop announced as just
+"heading level 2". Leftover CMS heading blocks, headings used only
+for spacing, and a logo heading whose image has empty `alt` are the
+usual causes; add text, give the logo image alt text, or remove the
+heading and use CSS spacing. Visible or visually hidden text,
+`aria-label`, `aria-labelledby` pointing at real text, a `title`,
+and a descendant image's alt all name it, and headings removed from
+the accessibility tree (`aria-hidden`, `display:none`) pass. Text
+inside an `aria-hidden` descendant does not count.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

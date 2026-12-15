@@ -69,6 +69,7 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | An `<iframe>` or `<frame>` with no accessible name | major |
 | An element with a positive `tabindex` | major |
 | A timed `<meta http-equiv="refresh">` (over 0, up to 20 hours) | major |
+| A heading that skips a level (`h1` then `h3`) | minor |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
@@ -227,6 +228,20 @@ heading and use CSS spacing. Visible or visually hidden text,
 and a descendant image's alt all name it, and headings removed from
 the accessibility tree (`aria-hidden`, `display:none`) pass. Text
 inside an `aria-hidden` descendant does not count.
+
+The heading-order check flags a heading whose level jumps down by
+more than one from the heading before it, such as an `h1` followed
+by an `h3` — the axe `heading-order` rule. Headings are the page
+outline screen reader users navigate by, so a skipped level looks
+like a missing section; it is a best practice rather than a WCAG
+failure on its own, hence minor. The first heading may be any
+level, and going back up the outline (an `h4` then an `h2` for a
+new section) passes however far it drops. Only announced headings
+count: `aria-hidden`, `display:none` and `visibility:hidden`
+headings are skipped, while a visually hidden heading still
+counts. A `role="heading"` element takes its level from
+`aria-level`, defaulting to 2. Pick the level for the outline and
+set the size with CSS, not the other way round.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

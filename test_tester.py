@@ -778,6 +778,43 @@ def test_named_and_hidden_headings_not_flagged(browser, tmp_path):
         '<div aria-hidden="true"><h2></h2></div>') == []
 
 
+def heading_order_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Heading order page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body><main>{body}</main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "heading-order"]
+
+
+def test_skipped_heading_level_is_flagged(browser, tmp_path):
+    found = heading_order_findings(
+        browser, tmp_path,
+        '<h1>Welcome</h1><h3>Too deep</h3><h3>Same level</h3>'
+        '<div role="heading" aria-level="5">Deeper still</div>')
+    assert len(found) == 2
+    assert found[0]["severity"] == "minor"
+    assert "level 3 follows a level 1" in found[0]["detail"]
+    assert "Too deep" in found[0]["detail"]
+    assert "level 5 follows a level 3" in found[1]["detail"]
+
+
+def test_sequential_and_rising_headings_not_flagged(browser, tmp_path):
+    assert heading_order_findings(
+        browser, tmp_path,
+        '<h2>First may be any level</h2><h3>Subsection</h3>'
+        '<h4>Detail</h4><h2>New section</h2>'
+        '<div role="heading">Defaults to level 2</div>'
+        '<h3 style="display:none">Hidden, not counted</h3>'
+        '<div aria-hidden="true"><h5>Not announced</h5></div>'
+        '<h3>Still one below the last announced heading</h3>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

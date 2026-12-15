@@ -71,6 +71,7 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | A timed `<meta http-equiv="refresh">` (over 0, up to 20 hours) | major |
 | A heading that skips a level (`h1` then `h3`) | minor |
 | A page with no level-one heading | minor |
+| A page with no main landmark | minor |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
@@ -258,6 +259,19 @@ because it is never announced. An empty `h1` counts here and is
 flagged by the empty-heading check instead. Headings inside
 iframes are not seen, since the checks run in the main document
 only.
+
+The landmark-one-main check flags a page with no announced main
+landmark — the axe `landmark-one-main` rule, a best practice
+supporting WCAG 2.4.1 (Bypass Blocks), hence minor. Screen reader
+users jump straight to the main landmark to skip the header and
+menu repeated on every page; with none, they must listen through
+that furniture to reach the content. A `<main>` element or
+`role="main"` counts, while a `display:none` or `aria-hidden` main
+does not, because it is never announced. More than one main is a
+separate problem (axe `landmark-no-duplicate-main`) and is not
+flagged here, and an open modal dialog skips the check, since the
+content behind it is meant to be unreachable. Wrap the page's own
+content in one `<main>`, keeping header, menu and footer outside.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

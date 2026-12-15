@@ -70,6 +70,7 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | An element with a positive `tabindex` | major |
 | A timed `<meta http-equiv="refresh">` (over 0, up to 20 hours) | major |
 | A heading that skips a level (`h1` then `h3`) | minor |
+| A page with no level-one heading | minor |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
@@ -242,6 +243,21 @@ headings are skipped, while a visually hidden heading still
 counts. A `role="heading"` element takes its level from
 `aria-level`, defaulting to 2. Pick the level for the outline and
 set the size with CSS, not the other way round.
+
+The page-has-heading-one check flags a page with no announced
+level-one heading — the axe `page-has-heading-one` rule, also a
+best practice rather than a WCAG failure on its own, hence minor.
+Screen reader users often jump straight to the first `h1` to skip
+the header and menu and hear what the page is about; with none,
+they must listen through the page to orient. A styled `<div>` or
+an `h2` doing the title's job is the usual cause. An `h1` or a
+`role="heading"` element with `aria-level="1"` counts, including
+a visually hidden one when the design has no room for a visible
+title; a `display:none` or `aria-hidden` heading does not,
+because it is never announced. An empty `h1` counts here and is
+flagged by the empty-heading check instead. Headings inside
+iframes are not seen, since the checks run in the main document
+only.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

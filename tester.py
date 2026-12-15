@@ -819,6 +819,45 @@ CHECK_JS = """() => {
         'has no room for it) and set its size with CSS',
       element: 'html', px: 0});
   }
+  // Landmark one main: with no main landmark, screen reader users
+  // cannot jump straight past the header and menu to the page's own
+  // content. This is the axe landmark-one-main rule; like
+  // page-has-heading-one it is a best practice rather than a WCAG
+  // failure on its own (it supports WCAG 2.4.1 Bypass Blocks),
+  // hence minor. A <main> element counts, as does role="main" on
+  // another element. A main removed from the accessibility tree
+  // (aria-hidden, role presentation/none, display:none,
+  // visibility:hidden) does not count, because it is never
+  // announced. More than one main is the separate axe
+  // landmark-no-duplicate-main rule, so it is not flagged here.
+  // An open modal dialog also skips the check: the main content
+  // behind it is meant to be unreachable until the dialog closes.
+  // One finding per page. Landmarks inside iframes are not seen,
+  // since the checks run in the main document only.
+  const modalOpen = Array.from(document.querySelectorAll(
+      '[role="dialog"][aria-modal="true"], dialog[open]')).some(el => {
+    if (el.closest('[aria-hidden="true"]')) return false;
+    const cs = getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden' &&
+      cs.visibility !== 'collapse';
+  });
+  const hasMain = Array.from(document.querySelectorAll(
+      'main, [role="main"]')).some(el => {
+    const role = (el.getAttribute('role') || '').trim().toLowerCase();
+    if (role === 'presentation' || role === 'none') return false;
+    if (el.closest('[aria-hidden="true"]')) return false;
+    const cs = getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden' &&
+      cs.visibility !== 'collapse';
+  });
+  if (!hasMain && !modalOpen) {
+    findings.push({type: 'landmark-one-main', severity: 'minor',
+      detail: 'page has no main landmark, so a screen reader ' +
+        'user cannot jump straight to the main content; wrap ' +
+        'the page content in one <main> element, keeping the ' +
+        'header, menu and footer outside it',
+      element: 'html', px: 0});
+  }
   return findings;
 }"""
 

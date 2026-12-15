@@ -853,6 +853,48 @@ def test_page_with_heading_one_not_flagged(browser, tmp_path):
         'overflow:hidden;clip:rect(0 0 0 0)">Welcome</h1>') == []
 
 
+def landmark_one_main_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Landmark page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "landmark-one-main"]
+
+
+def test_page_without_main_landmark_is_flagged(browser, tmp_path):
+    found = landmark_one_main_findings(
+        browser, tmp_path,
+        '<header>Site</header><div><h1>Welcome</h1>'
+        '<p>Body text.</p></div>'
+        '<main style="display:none"><p>Hidden main</p></main>'
+        '<div aria-hidden="true"><main><p>Not announced</p>'
+        '</main></div>')
+    assert len(found) == 1
+    assert found[0]["severity"] == "minor"
+    assert "no main landmark" in found[0]["detail"]
+
+
+def test_page_with_main_landmark_not_flagged(browser, tmp_path):
+    assert landmark_one_main_findings(
+        browser, tmp_path,
+        '<header>Site</header><main><h1>Welcome</h1></main>') == []
+    assert landmark_one_main_findings(
+        browser, tmp_path,
+        '<div role="main"><h1>Welcome</h1></div>') == []
+    # An open modal dialog skips the check: the content behind it
+    # is meant to be unreachable until the dialog closes.
+    assert landmark_one_main_findings(
+        browser, tmp_path,
+        '<div role="dialog" aria-modal="true" '
+        'aria-label="Sign in"><h1>Sign in</h1></div>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

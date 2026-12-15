@@ -14,8 +14,9 @@ or malformed lang on the html element, a missing or empty page
 title, frames with no title, positive tabindex, timed meta
 refresh, focusable elements inside aria-hidden, duplicate ids
 that a label or ARIA attribute points at, autocomplete values
-that are not valid autofill tokens, and interactive controls
-nested inside other interactive controls.
+that are not valid autofill tokens, interactive controls
+nested inside other interactive controls, empty headings, and
+headings that skip a level.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -743,6 +744,44 @@ CHECK_JS = """() => {
         'add heading text, give a logo image alt text, or ' +
         'remove the empty heading and use CSS spacing instead',
       element: tag, px: 0});
+  });
+  // Heading order: a heading whose level jumps down by more than
+  // one from the heading before it (h1 then h3, h2 then h4) breaks
+  // the page outline screen reader users navigate by, so they
+  // think a section is missing. This is the axe heading-order
+  // rule; it is a best practice rather than a WCAG failure on its
+  // own, hence minor. The first heading may be any level, and
+  // going back up the outline (h4 then h2, a new section) passes
+  // however far it drops. Only headings a screen reader announces
+  // count: aria-hidden, role presentation/none, display:none and
+  // visibility:hidden headings are skipped, while a visually
+  // hidden heading still counts. A role="heading" element takes
+  // its level from aria-level, defaulting to 2; a valid aria-level
+  // also overrides the level of an h1-h6.
+  let prevLevel = null;
+  document.querySelectorAll(
+      'h1, h2, h3, h4, h5, h6, [role="heading"]').forEach(el => {
+    const role = (el.getAttribute('role') || '').trim().toLowerCase();
+    if (role === 'presentation' || role === 'none') return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const tag = el.tagName.toLowerCase();
+    const ariaLevel = parseInt(el.getAttribute('aria-level'), 10);
+    const level = Number.isInteger(ariaLevel) && ariaLevel >= 1 ?
+      ariaLevel : (/^h[1-6]$/.test(tag) ? Number(tag.slice(1)) : 2);
+    if (prevLevel !== null && level > prevLevel + 1) {
+      const text = (el.textContent || '').trim().slice(0, 60);
+      findings.push({type: 'heading-order', severity: 'minor',
+        detail: '<' + tag + '> heading level ' + level +
+          ' follows a level ' + prevLevel + ' heading, skipping ' +
+          'a level in the page outline; use level ' +
+          (prevLevel + 1) + ' here and set the size with CSS' +
+          (text ? ': "' + text + '"' : ''),
+        element: tag, px: 0});
+    }
+    prevLevel = level;
   });
   return findings;
 }"""

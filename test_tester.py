@@ -739,6 +739,45 @@ def test_sibling_and_unreachable_controls_not_flagged(browser, tmp_path):
         'Item</div></div>') == []
 
 
+def empty_heading_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Heading page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body><main>{body}</main></body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "empty-heading"]
+
+
+def test_empty_heading_is_flagged(browser, tmp_path):
+    found = empty_heading_findings(
+        browser, tmp_path,
+        '<h1></h1><h2>   </h2>'
+        '<h3><img src="logo.png" alt=""></h3>'
+        '<div role="heading" aria-level="3">'
+        '<span aria-hidden="true">Hidden words</span></div>')
+    assert len(found) == 4
+    assert found[0]["severity"] == "major"
+    assert "heading level 1" in found[0]["detail"]
+    assert "heading level 3" in found[3]["detail"]
+
+
+def test_named_and_hidden_headings_not_flagged(browser, tmp_path):
+    assert empty_heading_findings(
+        browser, tmp_path,
+        '<h1>Welcome</h1>'
+        '<h2 aria-label="Section"></h2>'
+        '<span id="sec">Named section</span>'
+        '<h2 aria-labelledby="sec"></h2>'
+        '<h2><img src="logo.png" alt="Acme"></h2>'
+        '<h2 style="display:none"></h2>'
+        '<div aria-hidden="true"><h2></h2></div>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

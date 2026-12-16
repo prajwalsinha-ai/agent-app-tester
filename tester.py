@@ -880,6 +880,49 @@ CHECK_JS = """() => {
         'inactive views until they are shown',
       element: tag, px: 0});
   });
+  // Landmark no duplicate banner: the banner is the site-wide
+  // header a screen reader user jumps to for the site name and
+  // menu. With two or more, the landmark list shows "banner,
+  // banner" and the jump can land on a promo strip instead. This
+  // is the axe landmark-no-duplicate-banner rule, a best practice
+  // rather than a WCAG failure on its own, hence minor. A
+  // top-level <header> is a banner, as is any element with
+  // role="banner"; a <header> nested in an <article>, <aside>,
+  // <main>, <nav> or <section> (or the matching ARIA roles) is
+  // just that section's header and does not count, and neither
+  // does a banner removed from the accessibility tree
+  // (aria-hidden, display:none, visibility:hidden), so a hidden
+  // mobile/desktop header variant passes. One finding per extra
+  // banner beyond the first, naming its tag.
+  const banners = Array.from(document.querySelectorAll(
+      'header, [role="banner"]')).filter(el => {
+    const role = (el.getAttribute('role') || '').trim().toLowerCase();
+    if (role !== 'banner') {
+      if (el.tagName.toLowerCase() !== 'header' || role) return false;
+      const sectioning = 'article, aside, main, nav, section, ' +
+        '[role="article"], [role="complementary"], [role="main"], ' +
+        '[role="navigation"], [role="region"]';
+      if (el.parentElement && el.parentElement.closest(sectioning)) {
+        return false;
+      }
+    }
+    if (el.closest('[aria-hidden="true"]')) return false;
+    const cs = getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden' &&
+      cs.visibility !== 'collapse';
+  });
+  banners.slice(1).forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'landmark-no-duplicate-banner',
+      severity: 'minor',
+      detail: 'page has ' + banners.length + ' banner landmarks, ' +
+        'so a screen reader user cannot tell which one is the ' +
+        'site header; keep one top-level <header> for the site ' +
+        'name and menu and change this extra <' + tag + '> to a ' +
+        '<div>, or move it inside the <article> or <section> ' +
+        'it belongs to',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

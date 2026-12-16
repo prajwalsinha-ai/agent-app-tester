@@ -828,8 +828,7 @@ CHECK_JS = """() => {
   // another element. A main removed from the accessibility tree
   // (aria-hidden, role presentation/none, display:none,
   // visibility:hidden) does not count, because it is never
-  // announced. More than one main is the separate axe
-  // landmark-no-duplicate-main rule, so it is not flagged here.
+  // announced. More than one main is flagged separately below.
   // An open modal dialog also skips the check: the main content
   // behind it is meant to be unreachable until the dialog closes.
   // One finding per page. Landmarks inside iframes are not seen,
@@ -841,8 +840,8 @@ CHECK_JS = """() => {
     return cs.display !== 'none' && cs.visibility !== 'hidden' &&
       cs.visibility !== 'collapse';
   });
-  const hasMain = Array.from(document.querySelectorAll(
-      'main, [role="main"]')).some(el => {
+  const mains = Array.from(document.querySelectorAll(
+      'main, [role="main"]')).filter(el => {
     const role = (el.getAttribute('role') || '').trim().toLowerCase();
     if (role === 'presentation' || role === 'none') return false;
     if (el.closest('[aria-hidden="true"]')) return false;
@@ -850,7 +849,7 @@ CHECK_JS = """() => {
     return cs.display !== 'none' && cs.visibility !== 'hidden' &&
       cs.visibility !== 'collapse';
   });
-  if (!hasMain && !modalOpen) {
+  if (!mains.length && !modalOpen) {
     findings.push({type: 'landmark-one-main', severity: 'minor',
       detail: 'page has no main landmark, so a screen reader ' +
         'user cannot jump straight to the main content; wrap ' +
@@ -858,6 +857,29 @@ CHECK_JS = """() => {
         'header, menu and footer outside it',
       element: 'html', px: 0});
   }
+  // Landmark no duplicate main: with two or more main landmarks,
+  // the screen reader landmark list shows "main, main" and jumping
+  // to main can land on a sidebar or a nested template region
+  // instead of the page content. This is the axe
+  // landmark-no-duplicate-main rule, a best practice rather than
+  // a WCAG failure on its own, hence minor; HTML also allows only
+  // one visible <main>. Nested layout and page templates each
+  // adding a <main> is the usual cause. Only announced mains
+  // count, using the same filter as landmark-one-main above, so
+  // a hidden inactive view in a single-page app (hidden,
+  // display:none or aria-hidden) passes. One finding per extra
+  // main beyond the first, naming its tag.
+  mains.slice(1).forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'landmark-no-duplicate-main',
+      severity: 'minor',
+      detail: 'page has ' + mains.length + ' main landmarks, so ' +
+        'a screen reader user cannot tell which one holds the ' +
+        'page content; keep one <main> and change this extra <' +
+        tag + '> to a <div>, <section> or <article>, or hide ' +
+        'inactive views until they are shown',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

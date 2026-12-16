@@ -1054,6 +1054,68 @@ def test_single_or_nested_contentinfo_not_flagged(browser, tmp_path):
         '<main><h1>Welcome</h1></main>') == []
 
 
+def landmark_unique_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Landmark page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "landmark-unique"]
+
+
+def test_duplicate_unnamed_landmarks_are_flagged(browser, tmp_path):
+    found = landmark_unique_findings(
+        browser, tmp_path,
+        '<nav>Main menu</nav><main><h1>Welcome</h1></main>'
+        '<nav>Footer links</nav>')
+    assert len(found) == 1
+    assert found[0]["severity"] == "minor"
+    assert found[0]["element"] == "nav"
+    assert "2 navigation landmarks" in found[0]["detail"]
+    # Same name counts as duplicate too, one finding per extra.
+    found = landmark_unique_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1></main>'
+        '<aside aria-label="Related">One</aside>'
+        '<aside aria-label="Related">Two</aside>'
+        '<div role="complementary" aria-label="related">Three</div>')
+    assert len(found) == 2
+    assert "3 complementary landmarks" in found[0]["detail"]
+    # A named section is a region; two with one name flag.
+    found = landmark_unique_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1>'
+        '<section aria-label="Offers">One</section>'
+        '<section aria-label="Offers">Two</section></main>')
+    assert len(found) == 1
+    assert "region" in found[0]["detail"]
+
+
+def test_distinct_or_single_landmarks_not_flagged(browser, tmp_path):
+    # Distinct names, a single nav, and unnamed section/form
+    # (not landmarks at all) all pass.
+    assert landmark_unique_findings(
+        browser, tmp_path,
+        '<nav aria-label="Primary">Main menu</nav>'
+        '<main><h1>Welcome</h1><section>Plain</section>'
+        '<form><label>Name <input></label></form></main>'
+        '<nav aria-label="Footer">Footer links</nav>') == []
+    # A hidden or aria-hidden duplicate is not announced, and an
+    # aside inside an article is not a complementary landmark.
+    assert landmark_unique_findings(
+        browser, tmp_path,
+        '<nav>Main menu</nav><main><article><h1>Post</h1>'
+        '<aside>Pull quote</aside></article></main>'
+        '<nav hidden>Mobile menu</nav>'
+        '<div aria-hidden="true"><nav>Not announced</nav></div>'
+        '<aside>Sidebar</aside>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

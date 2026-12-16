@@ -74,6 +74,8 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | A page with no main landmark | minor |
 | More than one main landmark | minor |
 | More than one banner landmark | minor |
+| More than one contentinfo landmark | minor |
+| Repeated nav/aside/region/search/form landmarks with no distinct name | minor |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
@@ -319,6 +321,21 @@ neither does a hidden footer variant (`hidden`, `display:none`
 or `aria-hidden`). Keep one top-level `<footer>` and change
 the extras to a `<div>`, or move them inside the section they
 belong to.
+
+The landmark-unique check flags repeated navigation, complementary,
+region, search or form landmarks that share an accessible name, or
+have none, the axe `landmark-unique` rule, also a best practice
+rather than a WCAG failure on its own, hence minor. Two unlabelled
+`<nav>` elements, the main menu and the footer links, are the usual
+cause: in the screen reader landmark list both stops read just
+"navigation", so there is no way to jump to the right one. Give each
+a distinct `aria-label`, such as "Primary" and "Footer". A
+`<section>` or `<form>` only becomes a landmark when it has a name,
+so unnamed ones pass and same-named ones flag; an `<aside>` inside
+an article or section is that section's aside, not a complementary
+landmark, and hidden variants do not count. Main, banner and
+contentinfo duplicates are covered by the checks above, which flag
+extras even when they are labelled.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

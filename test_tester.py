@@ -997,6 +997,63 @@ def test_single_or_nested_banner_not_flagged_as_duplicate(browser, tmp_path):
         '<main><h1>Welcome</h1></main>') == []
 
 
+def landmark_duplicate_contentinfo_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Landmark page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "landmark-no-duplicate-contentinfo"]
+
+
+def test_duplicate_contentinfo_landmarks_are_flagged(browser, tmp_path):
+    found = landmark_duplicate_contentinfo_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1></main>'
+        '<footer>We use cookies</footer>'
+        '<footer>Contact and copyright</footer>')
+    assert len(found) == 1
+    assert found[0]["severity"] == "minor"
+    assert found[0]["element"] == "footer"
+    assert "2 contentinfo landmarks" in found[0]["detail"]
+    # An explicit role="contentinfo" counts too, one finding
+    # per extra.
+    found = landmark_duplicate_contentinfo_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1></main><footer>Site footer</footer>'
+        '<div role="contentinfo">Promo</div>'
+        '<div role="contentinfo">Cookie bar</div>')
+    assert len(found) == 2
+    assert "3 contentinfo landmarks" in found[0]["detail"]
+
+
+def test_single_or_nested_contentinfo_not_flagged(browser, tmp_path):
+    assert landmark_duplicate_contentinfo_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1></main>'
+        '<footer>Contact and copyright</footer>') == []
+    # A footer inside article/main/section is that section's
+    # footer, not a contentinfo, and a hidden variant is not
+    # announced.
+    assert landmark_duplicate_contentinfo_findings(
+        browser, tmp_path,
+        '<main><article><h1>Post</h1>'
+        '<footer>Written by Sam</footer></article></main>'
+        '<footer>Contact and copyright</footer>'
+        '<footer hidden>Mobile footer</footer>'
+        '<div aria-hidden="true"><footer>Not announced</footer></div>'
+        ) == []
+    # No contentinfo at all is not this check.
+    assert landmark_duplicate_contentinfo_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1></main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

@@ -267,11 +267,23 @@ users jump straight to the main landmark to skip the header and
 menu repeated on every page; with none, they must listen through
 that furniture to reach the content. A `<main>` element or
 `role="main"` counts, while a `display:none` or `aria-hidden` main
-does not, because it is never announced. More than one main is a
-separate problem (axe `landmark-no-duplicate-main`) and is not
-flagged here, and an open modal dialog skips the check, since the
-content behind it is meant to be unreachable. Wrap the page's own
-content in one `<main>`, keeping header, menu and footer outside.
+does not, because it is never announced. An open modal dialog
+skips the check, since the content behind it is meant to be
+unreachable. Wrap the page's own content in one `<main>`, keeping
+header, menu and footer outside.
+
+The landmark-no-duplicate-main check flags each extra announced
+main landmark beyond the first — the axe
+`landmark-no-duplicate-main` rule, also a best practice rather
+than a WCAG failure on its own, hence minor. With two mains the
+screen reader landmark list reads "main, main", and jumping to
+main can land on a sidebar or a nested template region instead of
+the page content; nested layout and page templates each adding a
+`<main>` is the usual cause, and HTML allows only one visible
+`<main>`. Hidden inactive views (`hidden`, `display:none` or
+`aria-hidden`) do not count, so a single-page app showing one
+view at a time passes. Keep one `<main>` and change the extras
+to a `<div>`, `<section>` or `<article>`.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

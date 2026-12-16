@@ -895,6 +895,54 @@ def test_page_with_main_landmark_not_flagged(browser, tmp_path):
         'aria-label="Sign in"><h1>Sign in</h1></div>') == []
 
 
+def landmark_duplicate_main_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Landmark page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "landmark-no-duplicate-main"]
+
+
+def test_duplicate_main_landmarks_are_flagged(browser, tmp_path):
+    found = landmark_duplicate_main_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1></main>'
+        '<div role="main"><p>Sidebar picks</p></div>')
+    assert len(found) == 1
+    assert found[0]["severity"] == "minor"
+    assert found[0]["element"] == "div"
+    assert "2 main landmarks" in found[0]["detail"]
+    # One finding per extra main beyond the first.
+    found = landmark_duplicate_main_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1><main><p>Nested</p></main></main>'
+        '<main><p>Third</p></main>')
+    assert len(found) == 2
+    assert "3 main landmarks" in found[0]["detail"]
+
+
+def test_single_or_hidden_main_not_flagged_as_duplicate(browser, tmp_path):
+    assert landmark_duplicate_main_findings(
+        browser, tmp_path,
+        '<header>Site</header><main><h1>Welcome</h1></main>') == []
+    # Hidden inactive views do not count as duplicate mains.
+    assert landmark_duplicate_main_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1></main>'
+        '<main hidden><p>Inactive view</p></main>'
+        '<div aria-hidden="true"><main><p>Not announced</p>'
+        '</main></div>') == []
+    # No main at all is the landmark-one-main check, not this one.
+    assert landmark_duplicate_main_findings(
+        browser, tmp_path, '<div><h1>Welcome</h1></div>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

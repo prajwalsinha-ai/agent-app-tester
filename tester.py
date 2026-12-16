@@ -923,6 +923,51 @@ CHECK_JS = """() => {
         'it belongs to',
       element: tag, px: 0});
   });
+  // Landmark no duplicate contentinfo: the contentinfo is the
+  // site-wide footer a screen reader user jumps to for contact
+  // details, privacy and copyright links. With two or more, the
+  // landmark list shows the footer twice and the jump can land
+  // on a cookie bar instead. This is the axe
+  // landmark-no-duplicate-contentinfo rule, a best practice
+  // rather than a WCAG failure on its own, hence minor. A
+  // top-level <footer> is a contentinfo, as is any element with
+  // role="contentinfo"; a <footer> nested in an <article>,
+  // <aside>, <main>, <nav> or <section> (or the matching ARIA
+  // roles) is just that section's footer and does not count,
+  // and neither does a contentinfo removed from the
+  // accessibility tree (aria-hidden, display:none,
+  // visibility:hidden), so a hidden footer variant passes.
+  // One finding per extra contentinfo beyond the first, naming
+  // its tag.
+  const contentinfos = Array.from(document.querySelectorAll(
+      'footer, [role="contentinfo"]')).filter(el => {
+    const role = (el.getAttribute('role') || '').trim().toLowerCase();
+    if (role !== 'contentinfo') {
+      if (el.tagName.toLowerCase() !== 'footer' || role) return false;
+      const sectioning = 'article, aside, main, nav, section, ' +
+        '[role="article"], [role="complementary"], [role="main"], ' +
+        '[role="navigation"], [role="region"]';
+      if (el.parentElement && el.parentElement.closest(sectioning)) {
+        return false;
+      }
+    }
+    if (el.closest('[aria-hidden="true"]')) return false;
+    const cs = getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden' &&
+      cs.visibility !== 'collapse';
+  });
+  contentinfos.slice(1).forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'landmark-no-duplicate-contentinfo',
+      severity: 'minor',
+      detail: 'page has ' + contentinfos.length + ' contentinfo ' +
+        'landmarks, so a screen reader user cannot tell which ' +
+        'one is the site footer; keep one top-level <footer> ' +
+        'for the contact, privacy and copyright links and ' +
+        'change this extra <' + tag + '> to a <div>, or move ' +
+        'it inside the <article> or <section> it belongs to',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

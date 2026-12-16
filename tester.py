@@ -16,7 +16,10 @@ refresh, focusable elements inside aria-hidden, duplicate ids
 that a label or ARIA attribute points at, autocomplete values
 that are not valid autofill tokens, interactive controls
 nested inside other interactive controls, empty headings,
-headings that skip a level, and pages with no level-one heading.
+headings that skip a level, pages with no level-one heading,
+missing or duplicate main/banner/contentinfo landmarks, and
+repeated navigation/complementary/region/search/form landmarks
+with no distinct accessible name.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -967,6 +970,87 @@ CHECK_JS = """() => {
         'change this extra <' + tag + '> to a <div>, or move ' +
         'it inside the <article> or <section> it belongs to',
       element: tag, px: 0});
+  });
+  // Landmark unique: two landmarks of the same kind with no
+  // accessible name, or the same name, are identical stops in the
+  // screen reader landmark list (the axe landmark-unique rule, a
+  // best practice rather than a WCAG failure on its own, hence
+  // minor). Two unlabelled <nav> elements, main menu and footer
+  // links, are the usual cause; give each a distinct aria-label.
+  // Main, banner and contentinfo are left to the duplicate checks
+  // above, which flag extras even when labelled. A <section> or
+  // <form> is only a landmark (region/form) when it has an
+  // accessible name, so unnamed ones pass and same-named ones
+  // flag. An <aside> inside an article, main, nav or section is
+  // that section's aside, not a complementary landmark. Landmarks
+  // removed from the accessibility tree (aria-hidden,
+  // display:none, visibility:hidden) do not count. One finding
+  // per extra landmark in each role-plus-name group.
+  const landmarkName = el => {
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\\s+/).filter(Boolean)
+      .map(id => {
+        const ref = document.getElementById(id);
+        return ref ? (ref.textContent || '') : '';
+      }).join(' ').trim();
+    const name = labelledby ||
+      (el.getAttribute('aria-label') || '').trim() ||
+      (el.getAttribute('title') || '').trim();
+    return name.replace(/\\s+/g, ' ').toLowerCase();
+  };
+  const landmarks = [];
+  document.querySelectorAll(
+      'nav, aside, section, form, search, [role="navigation"], ' +
+      '[role="complementary"], [role="region"], [role="search"], ' +
+      '[role="form"]').forEach(el => {
+    const explicit = (el.getAttribute('role') || '')
+      .trim().toLowerCase();
+    if (explicit === 'presentation' || explicit === 'none') return;
+    const tag = el.tagName.toLowerCase();
+    let role = explicit;
+    if (!role) {
+      if (tag === 'nav') role = 'navigation';
+      else if (tag === 'search') role = 'search';
+      else if (tag === 'aside') {
+        const sectioning = 'article, aside, main, nav, section';
+        if (el.parentElement &&
+            el.parentElement.closest(sectioning)) return;
+        role = 'complementary';
+      } else if (tag === 'section') role = 'region';
+      else if (tag === 'form') role = 'form';
+      else return;
+    }
+    if (!['navigation', 'complementary', 'region', 'search',
+        'form'].includes(role)) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const name = landmarkName(el);
+    if ((role === 'region' || role === 'form') && !name) return;
+    landmarks.push({el: el, role: role, name: name});
+  });
+  const landmarkGroups = new Map();
+  landmarks.forEach(item => {
+    const key = item.role + '|' + item.name;
+    if (!landmarkGroups.has(key)) landmarkGroups.set(key, []);
+    landmarkGroups.get(key).push(item);
+  });
+  landmarkGroups.forEach(group => {
+    if (group.length < 2) return;
+    group.slice(1).forEach(item => {
+      const tag = item.el.tagName.toLowerCase();
+      findings.push({type: 'landmark-unique', severity: 'minor',
+        detail: 'page has ' + group.length + ' ' + item.role +
+          ' landmarks' + (item.name ?
+            ' named "' + item.name.slice(0, 40) + '"' :
+            ' with no accessible name') +
+          ', so a screen reader user cannot tell them apart in ' +
+          'the landmark list; give each <' + tag + '> a distinct ' +
+          'aria-label, such as "Primary" and "Footer" for two ' +
+          'navigation landmarks',
+        element: tag, px: 0});
+    });
   });
   return findings;
 }"""

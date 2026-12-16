@@ -72,6 +72,8 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | A heading that skips a level (`h1` then `h3`) | minor |
 | A page with no level-one heading | minor |
 | A page with no main landmark | minor |
+| More than one main landmark | minor |
+| More than one banner landmark | minor |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
@@ -284,6 +286,22 @@ the page content; nested layout and page templates each adding a
 `aria-hidden`) do not count, so a single-page app showing one
 view at a time passes. Keep one `<main>` and change the extras
 to a `<div>`, `<section>` or `<article>`.
+
+The landmark-no-duplicate-banner check flags each extra announced
+banner landmark beyond the first — the axe
+`landmark-no-duplicate-banner` rule, also a best practice rather
+than a WCAG failure on its own, hence minor. The banner is the
+site-wide header a screen reader user jumps to for the site name
+and menu; with two, the landmark list reads "banner, banner" and
+the jump can land on a promo strip, which is the usual cause (a
+sale or cookie bar marked up as a second top-level `<header>`).
+A top-level `<header>` or any `role="banner"` counts, while a
+`<header>` inside an `<article>`, `<aside>`, `<main>`, `<nav>`
+or `<section>` is just that section's header and does not, and
+neither does a hidden mobile/desktop variant (`hidden`,
+`display:none` or `aria-hidden`). Keep one top-level `<header>`
+and change the extras to a `<div>`, or move them inside the
+section they belong to.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

@@ -303,6 +303,23 @@ neither does a hidden mobile/desktop variant (`hidden`,
 and change the extras to a `<div>`, or move them inside the
 section they belong to.
 
+The landmark-no-duplicate-contentinfo check flags each extra
+announced contentinfo landmark beyond the first, the axe
+`landmark-no-duplicate-contentinfo` rule, also a best practice
+rather than a WCAG failure on its own, hence minor. The
+contentinfo is the site-wide footer a screen reader user jumps
+to for contact details, privacy and copyright links; with two,
+the landmark list shows the footer twice and the jump can land
+on a cookie bar, which is the usual cause (a cookie or promo
+bar marked up as a second top-level `<footer>`). A top-level
+`<footer>` or any `role="contentinfo"` counts, while a
+`<footer>` inside an `<article>`, `<aside>`, `<main>`, `<nav>`
+or `<section>` is just that section's footer and does not, and
+neither does a hidden footer variant (`hidden`, `display:none`
+or `aria-hidden`). Keep one top-level `<footer>` and change
+the extras to a `<div>`, or move them inside the section they
+belong to.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

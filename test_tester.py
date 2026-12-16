@@ -943,6 +943,60 @@ def test_single_or_hidden_main_not_flagged_as_duplicate(browser, tmp_path):
         browser, tmp_path, '<div><h1>Welcome</h1></div>') == []
 
 
+def landmark_duplicate_banner_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Landmark page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "landmark-no-duplicate-banner"]
+
+
+def test_duplicate_banner_landmarks_are_flagged(browser, tmp_path):
+    found = landmark_duplicate_banner_findings(
+        browser, tmp_path,
+        '<header>Sale ends soon</header>'
+        '<header>Site name and menu</header>'
+        '<main><h1>Welcome</h1></main>')
+    assert len(found) == 1
+    assert found[0]["severity"] == "minor"
+    assert found[0]["element"] == "header"
+    assert "2 banner landmarks" in found[0]["detail"]
+    # An explicit role="banner" counts too, one finding per extra.
+    found = landmark_duplicate_banner_findings(
+        browser, tmp_path,
+        '<header>Site</header><div role="banner">Promo</div>'
+        '<div role="banner">Cookie bar</div>'
+        '<main><h1>Welcome</h1></main>')
+    assert len(found) == 2
+    assert "3 banner landmarks" in found[0]["detail"]
+
+
+def test_single_or_nested_banner_not_flagged_as_duplicate(browser, tmp_path):
+    assert landmark_duplicate_banner_findings(
+        browser, tmp_path,
+        '<header>Site</header><main><h1>Welcome</h1></main>') == []
+    # A header inside article/main/section is that section's
+    # header, not a banner, and a hidden variant is not announced.
+    assert landmark_duplicate_banner_findings(
+        browser, tmp_path,
+        '<header>Site</header>'
+        '<main><article><header>Post title</header></article>'
+        '<h1>Welcome</h1></main>'
+        '<header hidden>Mobile header</header>'
+        '<div aria-hidden="true"><header>Not announced</header></div>'
+        ) == []
+    # No banner at all is not this check.
+    assert landmark_duplicate_banner_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1></main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

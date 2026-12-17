@@ -1052,6 +1052,81 @@ CHECK_JS = """() => {
         element: tag, px: 0});
     });
   });
+  // Landmark banner is top level: the banner is the site-wide
+  // header, so it should sit beside main and contentinfo, not
+  // inside another landmark. A role="banner" nested in a <main>
+  // or <nav> (a page template wrapping everything in <main> is
+  // the usual cause) makes the landmark list read as if the site
+  // header were part of that region. This is the axe
+  // landmark-banner-is-top-level rule, a best practice rather
+  // than a WCAG failure on its own, hence minor. Only announced
+  // banners count, using the same list as the duplicate check
+  // above, so a plain <header> inside an <article>, <main> or
+  // <section> passes: it is that section's header, not a banner.
+  // A <section> or <form> ancestor only counts as a landmark
+  // when it has an accessible name, matching landmark-unique.
+  // One finding per nested banner, naming the ancestor landmark.
+  const ancestorLandmark = el => {
+    let node = el.parentElement;
+    while (node && node !== document.body) {
+      const explicit = (node.getAttribute('role') || '')
+        .trim().toLowerCase();
+      if (explicit !== 'presentation' && explicit !== 'none') {
+        const tag = node.tagName.toLowerCase();
+        let role = explicit;
+        if (!role) {
+          if (tag === 'main') role = 'main';
+          else if (tag === 'nav') role = 'navigation';
+          else if (tag === 'aside') {
+            const sectioning = 'article, aside, main, nav, section';
+            if (!(node.parentElement &&
+                node.parentElement.closest(sectioning))) {
+              role = 'complementary';
+            }
+          }
+          else if (tag === 'search') role = 'search';
+          else if (tag === 'section') role = 'region';
+          else if (tag === 'form') role = 'form';
+          else if (tag === 'header' || tag === 'footer') {
+            // A header/footer inside sectioning content is that
+            // section's header/footer, not a landmark.
+            const sectioning = 'article, aside, main, nav, ' +
+              'section, [role="article"], ' +
+              '[role="complementary"], [role="main"], ' +
+              '[role="navigation"], [role="region"]';
+            if (!(node.parentElement &&
+                node.parentElement.closest(sectioning))) {
+              role = tag === 'header' ? 'banner' : 'contentinfo';
+            }
+          }
+        }
+        if (['banner', 'complementary', 'contentinfo', 'form',
+            'main', 'navigation', 'region', 'search']
+            .includes(role)) {
+          if ((role !== 'region' && role !== 'form') ||
+              landmarkName(node)) {
+            return role;
+          }
+        }
+      }
+      node = node.parentElement;
+    }
+    return '';
+  };
+  banners.forEach(el => {
+    const ancestor = ancestorLandmark(el);
+    if (!ancestor) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'landmark-banner-is-top-level',
+      severity: 'minor',
+      detail: 'banner landmark <' + tag + '> is nested inside ' +
+        'the ' + ancestor + ' landmark, so a screen reader user ' +
+        'hears the site header as part of that region instead of ' +
+        'a top-level area beside main; move the site header out ' +
+        'of the ' + ancestor + ' landmark, or drop role="banner" ' +
+        'if this is only a section header',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

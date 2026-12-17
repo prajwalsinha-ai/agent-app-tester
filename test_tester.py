@@ -1172,6 +1172,64 @@ def test_top_level_banner_not_flagged(browser, tmp_path):
         '<div role="banner" hidden>Hidden</div></main>') == []
 
 
+def landmark_contentinfo_top_level_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Landmark page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "landmark-contentinfo-is-top-level"]
+
+
+def test_nested_contentinfo_landmark_is_flagged(browser, tmp_path):
+    found = landmark_contentinfo_top_level_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1>'
+        '<div role="contentinfo">Copyright</div></main>')
+    assert len(found) == 1
+    assert found[0]["severity"] == "minor"
+    assert found[0]["element"] == "div"
+    assert "nested inside the main landmark" in found[0]["detail"]
+    # A contentinfo inside a nav, and one inside a named region,
+    # flag too.
+    found = landmark_contentinfo_top_level_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1></main>'
+        '<nav><footer role="contentinfo">Copyright</footer></nav>')
+    assert len(found) == 1
+    assert "navigation landmark" in found[0]["detail"]
+    found = landmark_contentinfo_top_level_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1></main>'
+        '<section aria-label="Promo">'
+        '<div role="contentinfo">Copyright</div></section>')
+    assert len(found) == 1
+    assert "region landmark" in found[0]["detail"]
+
+
+def test_top_level_contentinfo_not_flagged(browser, tmp_path):
+    # Top-level footer, plain div wrapper, and a plain footer
+    # inside an article (not a contentinfo at all) all pass.
+    assert landmark_contentinfo_top_level_findings(
+        browser, tmp_path,
+        '<main><article><h1>Post</h1>'
+        '<footer>Post footer</footer></article></main>'
+        '<div><footer>Copyright</footer></div>') == []
+    # An unnamed section/form ancestor is not a landmark, and a
+    # hidden nested contentinfo is not announced.
+    assert landmark_contentinfo_top_level_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1>'
+        '<div role="contentinfo" hidden>Hidden</div></main>'
+        '<section><div role="contentinfo">Copyright</div>'
+        '</section>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

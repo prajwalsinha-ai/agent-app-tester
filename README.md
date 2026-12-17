@@ -382,6 +382,21 @@ around it. A main in a plain `<div>` wrapper passes, as do an
 unnamed `<section>` or `<form>` ancestor, which is not a
 landmark, and a hidden inactive view.
 
+The landmark-complementary-is-top-level check flags a
+complementary landmark nested inside another landmark, the axe
+`landmark-complementary-is-top-level` rule, also a best practice
+rather than a WCAG failure on its own, hence minor. A
+complementary landmark holds supporting content, a sidebar or
+related links, that a screen reader user can jump to or skip as
+its own top-level area; `role="complementary"` left inside
+`<main>`, or a plain `<aside>` inside the site header or footer,
+reads as part of that region instead. Move the `<aside>` out of
+the other landmark, or drop `role="complementary"` if it is only
+a section aside. A plain `<aside>` inside an `<article>`,
+`<main>`, `<nav>` or `<section>` is that section's aside, not a
+complementary landmark, and passes, as do a top-level aside in a
+plain `<div>` wrapper and a hidden variant.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

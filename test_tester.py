@@ -1284,6 +1284,69 @@ def test_top_level_main_not_flagged(browser, tmp_path):
         '<nav><main hidden>Hidden view</main></nav>') == []
 
 
+def landmark_complementary_top_level_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Landmark page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "landmark-complementary-is-top-level"]
+
+
+def test_nested_complementary_landmark_is_flagged(browser, tmp_path):
+    found = landmark_complementary_top_level_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1>'
+        '<div role="complementary">Related links</div></main>')
+    assert len(found) == 1
+    assert found[0]["severity"] == "minor"
+    assert found[0]["element"] == "div"
+    assert "nested inside the main landmark" in found[0]["detail"]
+    # A plain aside inside the site header is a complementary
+    # landmark inside the banner, and one inside a named region
+    # with an explicit role flags too.
+    found = landmark_complementary_top_level_findings(
+        browser, tmp_path,
+        '<header>Site name<aside>Promo</aside></header>'
+        '<main><h1>Welcome</h1></main>')
+    assert len(found) == 1
+    assert found[0]["element"] == "aside"
+    assert "banner landmark" in found[0]["detail"]
+    found = landmark_complementary_top_level_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1></main>'
+        '<section aria-label="Promo">'
+        '<div role="complementary">Related</div></section>')
+    assert len(found) == 1
+    assert "region landmark" in found[0]["detail"]
+
+
+def test_top_level_complementary_not_flagged(browser, tmp_path):
+    # Top-level aside beside main, and one in a plain div
+    # wrapper, both pass.
+    assert landmark_complementary_top_level_findings(
+        browser, tmp_path,
+        '<main><h1>Welcome</h1></main>'
+        '<div><aside>Sidebar</aside></div>') == []
+    # A plain aside inside an article or main is that section's
+    # aside, not a complementary landmark, an unnamed section
+    # ancestor is not a landmark, and a hidden nested
+    # complementary landmark is not announced.
+    assert landmark_complementary_top_level_findings(
+        browser, tmp_path,
+        '<main><article><h1>Post</h1>'
+        '<aside>Pull quote</aside></article>'
+        '<aside>Related</aside>'
+        '<div role="complementary" hidden>Hidden</div></main>'
+        '<section><div role="complementary">Related</div>'
+        '</section>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

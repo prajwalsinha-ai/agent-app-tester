@@ -76,6 +76,7 @@ scale, and optionally `device_scale_factor`, `is_mobile`, and `rtl`.
 | More than one banner landmark | minor |
 | More than one contentinfo landmark | minor |
 | Repeated nav/aside/region/search/form landmarks with no distinct name | minor |
+| A banner landmark nested inside another landmark | minor |
 
 The header check only fires when a pinned top bar actually sits on top of
 readable or interactive content (the classic fixed header with no padding
@@ -336,6 +337,20 @@ an article or section is that section's aside, not a complementary
 landmark, and hidden variants do not count. Main, banner and
 contentinfo duplicates are covered by the checks above, which flag
 extras even when they are labelled.
+
+The landmark-banner-is-top-level check flags a banner landmark
+nested inside another landmark, the axe
+`landmark-banner-is-top-level` rule, also a best practice rather
+than a WCAG failure on its own, hence minor. The banner is the
+site-wide header, so it should sit beside main and contentinfo,
+not inside them; a page template wrapping everything in `<main>`,
+header included, is the usual cause, and a screen reader then
+presents the site header as part of the main region. Move the
+site header out of the other landmark, or drop `role="banner"`
+if it is only a section header. A plain `<header>` inside an
+`<article>`, `<main>` or `<section>` is that section's header,
+not a banner, and passes, as do a top-level header in a plain
+`<div>` wrapper and a hidden banner variant.
 
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass

@@ -18,7 +18,8 @@ that are not valid autofill tokens, interactive controls
 nested inside other interactive controls, empty headings,
 headings that skip a level, pages with no level-one heading,
 missing or duplicate main/banner/contentinfo landmarks, main,
-banner or contentinfo landmarks nested inside another landmark,
+banner, contentinfo or complementary landmarks nested inside
+another landmark,
 and repeated navigation/complementary/region/search/form
 landmarks with no distinct accessible name.
 
@@ -1184,6 +1185,38 @@ CHECK_JS = """() => {
         'footer; move <main> out of the ' + ancestor +
         ' landmark, or remove the landmark role or name from ' +
         'the wrapper around it',
+      element: tag, px: 0});
+  });
+  // Landmark complementary is top level: a complementary
+  // landmark holds supporting content, a sidebar or related
+  // links, that a screen reader user can jump to or skip as
+  // its own top-level area. One announced inside another
+  // landmark, usually role="complementary" left inside <main>
+  // or a plain <aside> inside the site header or footer,
+  // reads as part of that region instead. This is the axe
+  // landmark-complementary-is-top-level rule, a best practice
+  // rather than a WCAG failure on its own, hence minor. Only
+  // announced complementary landmarks count, from the same
+  // list as landmark-unique above, so a plain <aside> inside
+  // an <article>, <main>, <nav> or <section> passes: it is
+  // that section's aside, not a complementary landmark, and
+  // a hidden variant passes too. One finding per nested
+  // complementary landmark, naming the ancestor landmark.
+  landmarks.filter(item => item.role === 'complementary')
+      .forEach(item => {
+    const ancestor = ancestorLandmark(item.el);
+    if (!ancestor) return;
+    const tag = item.el.tagName.toLowerCase();
+    findings.push({
+      type: 'landmark-complementary-is-top-level',
+      severity: 'minor',
+      detail: 'complementary landmark <' + tag + '> is nested ' +
+        'inside the ' + ancestor + ' landmark, so a screen ' +
+        'reader user hears the supporting content as part of ' +
+        'that region instead of a top-level area they can jump ' +
+        'to or skip; move the <aside> out of the ' + ancestor +
+        ' landmark, or drop role="complementary" if it is ' +
+        'only a section aside',
       element: tag, px: 0});
   });
   return findings;

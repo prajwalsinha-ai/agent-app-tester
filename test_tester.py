@@ -1230,6 +1230,60 @@ def test_top_level_contentinfo_not_flagged(browser, tmp_path):
         '</section>') == []
 
 
+def landmark_main_top_level_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Landmark page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "landmark-main-is-top-level"]
+
+
+def test_nested_main_landmark_is_flagged(browser, tmp_path):
+    found = landmark_main_top_level_findings(
+        browser, tmp_path,
+        '<nav>Menu<main><h1>Welcome</h1></main></nav>')
+    assert len(found) == 1
+    assert found[0]["severity"] == "minor"
+    assert found[0]["element"] == "main"
+    assert "nested inside the navigation landmark" in found[0]["detail"]
+    # A main inside a banner, and one inside a named region,
+    # flag too.
+    found = landmark_main_top_level_findings(
+        browser, tmp_path,
+        '<header>Site name<main><h1>Welcome</h1></main></header>')
+    assert len(found) == 1
+    assert "banner landmark" in found[0]["detail"]
+    found = landmark_main_top_level_findings(
+        browser, tmp_path,
+        '<section aria-label="Page">'
+        '<div role="main"><h1>Welcome</h1></div></section>')
+    assert len(found) == 1
+    assert found[0]["element"] == "div"
+    assert "region landmark" in found[0]["detail"]
+
+
+def test_top_level_main_not_flagged(browser, tmp_path):
+    # Top-level main beside header/footer, and main in a plain
+    # div wrapper, both pass.
+    assert landmark_main_top_level_findings(
+        browser, tmp_path,
+        '<header>Site name</header>'
+        '<div><main><h1>Welcome</h1></main></div>'
+        '<footer>Copyright</footer>') == []
+    # An unnamed section/form ancestor is not a landmark, and a
+    # hidden nested main is not announced.
+    assert landmark_main_top_level_findings(
+        browser, tmp_path,
+        '<section><main><h1>Welcome</h1></main></section>'
+        '<nav><main hidden>Hidden view</main></nav>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

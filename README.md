@@ -367,6 +367,21 @@ a section footer. A plain `<footer>` inside an `<article>`,
 contentinfo, and passes, as do a top-level footer in a plain
 `<div>` wrapper and a hidden contentinfo variant.
 
+The landmark-main-is-top-level check flags a main landmark
+nested inside another landmark, the axe
+`landmark-main-is-top-level` rule, also a best practice rather
+than a WCAG failure on its own, hence minor. Main holds the
+page's primary content and is the landmark screen reader users
+jump to most, so it should sit beside banner and contentinfo,
+not inside them; a named `<section>` wrapping the whole page,
+or a `<main>` placed inside a `<nav>` or `<aside>`, is the
+usual cause, and the landmark list then reads as a tree with
+the content inside that region. Move `<main>` out of the other
+landmark, or remove the landmark role or name from the wrapper
+around it. A main in a plain `<div>` wrapper passes, as do an
+unnamed `<section>` or `<form>` ancestor, which is not a
+landmark, and a hidden inactive view.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

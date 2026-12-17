@@ -17,9 +17,10 @@ that a label or ARIA attribute points at, autocomplete values
 that are not valid autofill tokens, interactive controls
 nested inside other interactive controls, empty headings,
 headings that skip a level, pages with no level-one heading,
-missing or duplicate main/banner/contentinfo landmarks, and
-repeated navigation/complementary/region/search/form landmarks
-with no distinct accessible name.
+missing or duplicate main/banner/contentinfo landmarks, main,
+banner or contentinfo landmarks nested inside another landmark,
+and repeated navigation/complementary/region/search/form
+landmarks with no distinct accessible name.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -1153,6 +1154,36 @@ CHECK_JS = """() => {
         'the site footer out of the ' + ancestor + ' landmark, ' +
         'or drop role="contentinfo" if this is only a section ' +
         'footer',
+      element: tag, px: 0});
+  });
+  // Landmark main is top level: main holds the page's primary
+  // content and is the landmark screen reader users jump to
+  // most, so it should sit beside banner and contentinfo, not
+  // inside another landmark. A <main> nested in a <nav>, an
+  // <aside> or a named <section> wrapping the whole page (a
+  // page builder adding aria-label to its wrapper section is
+  // the usual cause) makes the landmark list read as a tree
+  // with the content inside that region. This is the axe
+  // landmark-main-is-top-level rule, a best practice rather
+  // than a WCAG failure on its own, hence minor. Only
+  // announced mains count, using the same list as the
+  // duplicate check above, so a hidden inactive view passes,
+  // and an unnamed <section> or <form> ancestor is not a
+  // landmark, so main inside one passes too. One finding per
+  // nested main, naming the ancestor landmark.
+  mains.forEach(el => {
+    const ancestor = ancestorLandmark(el);
+    if (!ancestor) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'landmark-main-is-top-level',
+      severity: 'minor',
+      detail: 'main landmark <' + tag + '> is nested inside ' +
+        'the ' + ancestor + ' landmark, so a screen reader ' +
+        'user hears the page content as part of that region ' +
+        'instead of a top-level area beside the header and ' +
+        'footer; move <main> out of the ' + ancestor +
+        ' landmark, or remove the landmark role or name from ' +
+        'the wrapper around it',
       element: tag, px: 0});
   });
   return findings;

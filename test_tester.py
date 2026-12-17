@@ -1116,6 +1116,62 @@ def test_distinct_or_single_landmarks_not_flagged(browser, tmp_path):
         '<aside>Sidebar</aside>') == []
 
 
+def landmark_banner_top_level_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Landmark page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "landmark-banner-is-top-level"]
+
+
+def test_nested_banner_landmark_is_flagged(browser, tmp_path):
+    found = landmark_banner_top_level_findings(
+        browser, tmp_path,
+        '<main><div role="banner">Site name</div>'
+        '<h1>Welcome</h1></main>')
+    assert len(found) == 1
+    assert found[0]["severity"] == "minor"
+    assert found[0]["element"] == "div"
+    assert "nested inside the main landmark" in found[0]["detail"]
+    # A banner inside a nav, and one inside a named region, flag too.
+    found = landmark_banner_top_level_findings(
+        browser, tmp_path,
+        '<nav><header role="banner">Site name</header></nav>'
+        '<main><h1>Welcome</h1></main>')
+    assert len(found) == 1
+    assert "navigation landmark" in found[0]["detail"]
+    found = landmark_banner_top_level_findings(
+        browser, tmp_path,
+        '<section aria-label="Promo">'
+        '<div role="banner">Site name</div></section>'
+        '<main><h1>Welcome</h1></main>')
+    assert len(found) == 1
+    assert "region landmark" in found[0]["detail"]
+
+
+def test_top_level_banner_not_flagged(browser, tmp_path):
+    # Top-level header, plain div wrapper, and a plain header
+    # inside an article (not a banner at all) all pass.
+    assert landmark_banner_top_level_findings(
+        browser, tmp_path,
+        '<div><header>Site name</header></div>'
+        '<main><article><header><h1>Post</h1></header>'
+        '</article></main>') == []
+    # An unnamed section/form ancestor is not a landmark, and a
+    # hidden nested banner is not announced.
+    assert landmark_banner_top_level_findings(
+        browser, tmp_path,
+        '<section><div role="banner">Site name</div></section>'
+        '<main><h1>Welcome</h1>'
+        '<div role="banner" hidden>Hidden</div></main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

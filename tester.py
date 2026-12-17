@@ -1127,6 +1127,34 @@ CHECK_JS = """() => {
         'if this is only a section header',
       element: tag, px: 0});
   });
+  // Landmark contentinfo is top level: the same idea for the
+  // site-wide footer. A role="contentinfo" nested in a <main>
+  // or <nav> (a template wrapping the whole page, footer
+  // included, in <main> is the usual cause) makes the landmark
+  // list read as if the contact, privacy and copyright links
+  // were part of that region. This is the axe
+  // landmark-contentinfo-is-top-level rule, a best practice
+  // rather than a WCAG failure on its own, hence minor. Only
+  // announced contentinfos count, using the same list as the
+  // duplicate check above, so a plain <footer> inside an
+  // <article>, <main> or <section> passes: it is that section's
+  // footer, not a contentinfo. One finding per nested
+  // contentinfo, naming the ancestor landmark.
+  contentinfos.forEach(el => {
+    const ancestor = ancestorLandmark(el);
+    if (!ancestor) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'landmark-contentinfo-is-top-level',
+      severity: 'minor',
+      detail: 'contentinfo landmark <' + tag + '> is nested ' +
+        'inside the ' + ancestor + ' landmark, so a screen ' +
+        'reader user hears the site footer as part of that ' +
+        'region instead of a top-level area beside main; move ' +
+        'the site footer out of the ' + ancestor + ' landmark, ' +
+        'or drop role="contentinfo" if this is only a section ' +
+        'footer',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

@@ -352,6 +352,21 @@ if it is only a section header. A plain `<header>` inside an
 not a banner, and passes, as do a top-level header in a plain
 `<div>` wrapper and a hidden banner variant.
 
+The landmark-contentinfo-is-top-level check flags a contentinfo
+landmark nested inside another landmark, the axe
+`landmark-contentinfo-is-top-level` rule, also a best practice
+rather than a WCAG failure on its own, hence minor. The
+contentinfo is the site-wide footer, so it should sit beside
+main and banner, not inside them; a template wrapping the whole
+page, footer included, in `<main>` is the usual cause, and a
+screen reader then presents the contact, privacy and copyright
+links as part of the main region. Move the site footer out of
+the other landmark, or drop `role="contentinfo"` if it is only
+a section footer. A plain `<footer>` inside an `<article>`,
+`<main>` or `<section>` is that section's footer, not a
+contentinfo, and passes, as do a top-level footer in a plain
+`<div>` wrapper and a hidden contentinfo variant.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

@@ -409,6 +409,19 @@ whose own role overrides its list semantics, such as
 aria-hidden items pass, as does an `<li>` whose role overrides
 its list-item semantics.
 
+The list check flags a `<ul>` or `<ol>` with a direct child that
+is not an `<li>`, `<script>` or `<template>`, or an element with
+`role="listitem"`, the axe `list` rule (WCAG 1.3.1). A wrapper
+`<div>`, a link, a heading or a nested list dropped straight
+inside, an `<li>` whose role overrides its list-item semantics,
+or loose text between items breaks the parent-child
+relationship, so a screen reader may not announce the list or
+may give the wrong item count; move the stray child inside an
+`<li>`, turn it into one, or move a nested list inside the
+`<li>` that owns it. A list whose own role overrides its list
+semantics passes, as do hidden and aria-hidden lists and
+children.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

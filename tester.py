@@ -20,8 +20,9 @@ headings that skip a level, pages with no level-one heading,
 missing or duplicate main/banner/contentinfo landmarks, main,
 banner, contentinfo or complementary landmarks nested inside
 another landmark,
-and repeated navigation/complementary/region/search/form
-landmarks with no distinct accessible name.
+repeated navigation/complementary/region/search/form
+landmarks with no distinct accessible name, and list items
+outside a list.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -1218,6 +1219,44 @@ CHECK_JS = """() => {
         ' landmark, or drop role="complementary" if it is ' +
         'only a section aside',
       element: tag, px: 0});
+  });
+  // List item: an <li> only works as part of a list when its
+  // parent is a <ul>, <ol> or <menu>, or an element with
+  // role="list" (the axe listitem rule, WCAG 1.3.1). Items
+  // dropped straight into a <div> or <nav>, or wrapped in a
+  // <div> inside the list, are not announced as a list, so a
+  // screen reader user gets no item count and cannot jump
+  // between items. A list parent whose own role overrides its
+  // list semantics (role="navigation" on a <ul>) fails too.
+  // An <li> with a role that overrides its list-item semantics
+  // is out of scope here, as are hidden and aria-hidden items.
+  // One finding per stray item.
+  document.querySelectorAll('li').forEach(el => {
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\\s+/)[0];
+    if (role && role !== 'listitem') return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    if (r.width === 0 || r.height === 0 || cs.display === 'none' ||
+        cs.visibility === 'hidden') return;
+    const parent = el.parentElement;
+    const parentTag = parent ? parent.tagName.toLowerCase() : '';
+    const parentRole = parent ?
+      (parent.getAttribute('role') || '').trim().toLowerCase()
+        .split(/\\s+/)[0] : '';
+    if (parentRole === 'list') return;
+    if (['ul', 'ol', 'menu'].includes(parentTag) &&
+        !parentRole) return;
+    const text = (el.textContent || '').trim().slice(0, 40);
+    findings.push({type: 'listitem', severity: 'major',
+      detail: '<li> is inside <' + (parentTag || 'body') +
+        '> instead of a <ul>, <ol> or <menu>, so a screen ' +
+        'reader does not announce it as part of a list or say ' +
+        'how many items there are; wrap the items in a list ' +
+        'element, or use a paragraph if it is not a list' +
+        (text ? ': "' + text + '"' : ''),
+      element: 'li', px: 0});
   });
   return findings;
 }"""

@@ -422,6 +422,18 @@ may give the wrong item count; move the stray child inside an
 semantics passes, as do hidden and aria-hidden lists and
 children.
 
+The dlitem check flags a `<dt>` term or `<dd>` description that
+is not inside a `<dl>`, either directly or in the one `<div>`
+wrapper HTML allows around each group, the axe `dlitem` rule
+(WCAG 1.3.1). Terms dropped into a plain `<div>` or `<section>`
+for their bold or indented look lose the pairing, so a screen
+reader hears ordinary text with no list and no
+term-to-description link; wrap the terms and descriptions in a
+`<dl>`, or use a heading and paragraph if it is not a
+definition list. A `<dl>` whose own role overrides its list
+semantics flags too. Hidden and aria-hidden items pass, as does
+an item whose role overrides its term or definition semantics.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

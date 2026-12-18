@@ -1363,6 +1363,132 @@ CHECK_JS = """() => {
         (text ? ': "' + text + '"' : ''),
       element: tag, px: 0});
   });
+  // Definition list: the mirror image of the check above. A
+  // <dl> may only directly contain properly ordered <dt> and
+  // <dd> groups (one or more terms, then one or more
+  // descriptions), <script>, <template>, or a <div> wrapping
+  // one such group (the axe definition-list rule, WCAG
+  // 1.3.1). A heading, paragraph or link dropped straight
+  // inside, loose text between groups, a <dd> before any
+  // <dt>, or a term group with no description after it breaks
+  // the pairing, so a screen reader may not announce the list
+  // or may pair a description with the wrong term. The same
+  // rules apply inside the allowed <div> wrapper. A <dl>
+  // whose own role overrides its list semantics is out of
+  // scope here (dlitem flags its items), as are hidden and
+  // aria-hidden lists and children. One finding per stray
+  // child or broken group.
+  document.querySelectorAll('dl').forEach(el => {
+    const dlRole = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\\s+/)[0];
+    if (dlRole && dlRole !== 'list') return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const dlCs = getComputedStyle(el);
+    if (dlCs.display === 'none' || dlCs.visibility === 'hidden' ||
+        dlCs.visibility === 'collapse') return;
+    const stray = (node, where) => {
+      const tag = node.tagName.toLowerCase();
+      const text = (node.textContent || '').trim().slice(0, 40);
+      findings.push({type: 'definition-list', severity: 'major',
+        detail: '<' + tag + '> sits directly inside <' + where +
+          '> instead of a <dt> or <dd>, so a screen reader may ' +
+          'not announce the definition list or may pair a ' +
+          'description with the wrong term; move the <' + tag +
+          '> outside the <dl>, or turn it into a term or ' +
+          'description' + (text ? ': "' + text + '"' : ''),
+        element: tag, px: 0});
+    };
+    const checkGroup = (container, where) => {
+      let seenDt = false;
+      let seenDd = false;
+      let lastDt = null;
+      let counted = 0;
+      container.childNodes.forEach(node => {
+        if (node.nodeType === 3) {
+          const text = (node.textContent || '').trim();
+          if (!text) return;
+          counted++;
+          findings.push({type: 'definition-list',
+            severity: 'major',
+            detail: 'loose text sits directly inside <' + where +
+              '> instead of inside a <dt> or <dd>, so a screen ' +
+              'reader may not announce the definition list or ' +
+              'may pair a description with the wrong term; wrap ' +
+              'the text in a term or description, or move it ' +
+              'outside the list: "' + text.slice(0, 40) + '"',
+            element: where, px: 0});
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        const tag = node.tagName.toLowerCase();
+        if (tag === 'script' || tag === 'template') return;
+        if (node.closest('[aria-hidden="true"]')) return;
+        const childCs = getComputedStyle(node);
+        if (childCs.display === 'none' ||
+            childCs.visibility === 'hidden' ||
+            childCs.visibility === 'collapse') return;
+        counted++;
+        const role = (node.getAttribute('role') || '').trim()
+          .toLowerCase().split(/\\s+/)[0];
+        if (container === el && tag === 'div') {
+          if (role && role !== 'presentation' && role !== 'none') {
+            stray(node, where);
+            return;
+          }
+          checkGroup(node, 'div');
+          return;
+        }
+        if (tag === 'dt' || tag === 'dd') {
+          const implicit = tag === 'dt' ? 'term' : 'definition';
+          if (role && role !== implicit) {
+            stray(node, where);
+            return;
+          }
+          if (tag === 'dt') {
+            if (seenDd) seenDd = false;
+            seenDt = true;
+            lastDt = node;
+          } else if (!seenDt) {
+            const text = (node.textContent || '').trim()
+              .slice(0, 40);
+            findings.push({type: 'definition-list',
+              severity: 'major',
+              detail: '<dd> comes before any <dt> inside <' +
+                where + '>, so a screen reader has no term to ' +
+                'pair this description with; put the term ' +
+                'first, or move the description outside the ' +
+                '<dl>' + (text ? ': "' + text + '"' : ''),
+              element: 'dd', px: 0});
+          } else {
+            seenDd = true;
+          }
+          return;
+        }
+        stray(node, where);
+      });
+      if (seenDt && !seenDd && lastDt) {
+        const text = (lastDt.textContent || '').trim()
+          .slice(0, 40);
+        findings.push({type: 'definition-list',
+          severity: 'major',
+          detail: '<dt> inside <' + where + '> has no <dd> ' +
+            'description after it, so a screen reader announces ' +
+            'a term with nothing paired to it; add its ' +
+            'description, or move the term outside the <dl>' +
+            (text ? ': "' + text + '"' : ''),
+          element: 'dt', px: 0});
+      } else if (container !== el && counted === 0) {
+        findings.push({type: 'definition-list',
+          severity: 'major',
+          detail: 'empty <div> sits inside <dl> where a <dt> ' +
+            'and <dd> group belongs, so a screen reader may ' +
+            'announce a group with no term or description; ' +
+            'put the group inside it, or remove the wrapper',
+          element: 'div', px: 0});
+      }
+    };
+    checkGroup(el, 'dl');
+  });
   return findings;
 }"""
 

@@ -397,6 +397,18 @@ a section aside. A plain `<aside>` inside an `<article>`,
 complementary landmark, and passes, as do a top-level aside in a
 plain `<div>` wrapper and a hidden variant.
 
+The listitem check flags an `<li>` whose parent is not a `<ul>`,
+`<ol>` or `<menu>`, or an element with `role="list"`, the axe
+`listitem` rule (WCAG 1.3.1). Items dropped straight into a
+`<div>` or `<nav>`, or wrapped in a `<div>` inside the list, are
+not announced as a list, so a screen reader user gets no item
+count and cannot jump between items; wrap the items in a list
+element, or use a paragraph if it is not a list. A list parent
+whose own role overrides its list semantics, such as
+`role="navigation"` on a `<ul>`, flags too. Hidden and
+aria-hidden items pass, as does an `<li>` whose role overrides
+its list-item semantics.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

@@ -1347,6 +1347,54 @@ def test_top_level_complementary_not_flagged(browser, tmp_path):
         '</section>') == []
 
 
+def listitem_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>List page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"] if f["type"] == "listitem"]
+
+
+def test_list_item_outside_list_is_flagged(browser, tmp_path):
+    found = listitem_findings(
+        browser, tmp_path,
+        '<main><h1>Drinks</h1><div><li>Coffee</li>'
+        '<li>Tea</li></div></main>')
+    assert len(found) == 2
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "li"
+    assert "inside <div> instead of a <ul>" in found[0]["detail"]
+    assert '"Coffee"' in found[0]["detail"]
+    # A wrapper between the list and the item, and a list whose
+    # role overrides its list semantics, flag too.
+    found = listitem_findings(
+        browser, tmp_path,
+        '<main><h1>Drinks</h1><ul><div><li>Coffee</li></div></ul>'
+        '<ul role="navigation"><li>Home</li></ul></main>')
+    assert len(found) == 2
+
+
+def test_list_item_inside_list_not_flagged(browser, tmp_path):
+    # ul, ol, menu and a role="list" parent all pass.
+    assert listitem_findings(
+        browser, tmp_path,
+        '<main><h1>Drinks</h1><ul><li>Coffee</li></ul>'
+        '<ol><li>First</li></ol><menu><li>Save</li></menu>'
+        '<div role="list"><li>Custom</li></div></main>') == []
+    # A hidden item, an aria-hidden item and an item whose role
+    # overrides its list-item semantics are out of scope.
+    assert listitem_findings(
+        browser, tmp_path,
+        '<main><h1>Drinks</h1><div><li hidden>Coffee</li>'
+        '<li aria-hidden="true">Tea</li>'
+        '<li role="menuitem">Save</li></div></main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

@@ -1258,6 +1258,60 @@ CHECK_JS = """() => {
         (text ? ': "' + text + '"' : ''),
       element: 'li', px: 0});
   });
+  // List: the mirror image of the check above. A <ul> or <ol>
+  // may only directly contain <li>, <script> or <template>
+  // elements, or an element with role="listitem" (the axe list
+  // rule, WCAG 1.3.1). A wrapper <div>, a link, a heading or a
+  // nested list dropped straight inside, an <li> whose role
+  // overrides its list-item semantics, or loose text between
+  // items breaks the parent-child relationship, so a screen
+  // reader may not announce the list or may give the wrong
+  // item count. A list whose own role overrides its list
+  // semantics is out of scope here, as are hidden and
+  // aria-hidden lists and children. One finding per stray
+  // child.
+  document.querySelectorAll('ul, ol').forEach(el => {
+    if (el.hasAttribute('role')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const listTag = el.tagName.toLowerCase();
+    el.childNodes.forEach(node => {
+      if (node.nodeType === 3) {
+        const text = (node.textContent || '').trim();
+        if (!text) return;
+        findings.push({type: 'list', severity: 'major',
+          detail: 'loose text sits directly inside <' + listTag +
+            '> instead of inside an <li>, so a screen reader ' +
+            'may not announce the list or may give the wrong ' +
+            'item count; wrap the text in an <li>, or move it ' +
+            'outside the list: "' + text.slice(0, 40) + '"',
+          element: listTag, px: 0});
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const tag = node.tagName.toLowerCase();
+      if (tag === 'script' || tag === 'template') return;
+      const role = (node.getAttribute('role') || '').trim()
+        .toLowerCase().split(/\s+/)[0];
+      if (role === 'listitem') return;
+      if (tag === 'li' && !role) return;
+      if (node.closest('[aria-hidden="true"]')) return;
+      const childCs = getComputedStyle(node);
+      if (childCs.display === 'none' ||
+          childCs.visibility === 'hidden' ||
+          childCs.visibility === 'collapse') return;
+      const text = (node.textContent || '').trim().slice(0, 40);
+      findings.push({type: 'list', severity: 'major',
+        detail: '<' + tag + '> sits directly inside <' + listTag +
+          '> instead of an <li>, so a screen reader may not ' +
+          'announce the list or may give the wrong item count; ' +
+          'move the <' + tag + '> inside an <li>, or turn it ' +
+          'into one' + (text ? ': "' + text + '"' : ''),
+        element: tag, px: 0});
+    });
+  });
   return findings;
 }"""
 

@@ -1499,6 +1499,71 @@ def test_definition_item_inside_dl_not_flagged(browser, tmp_path):
         '<dt role="heading">Chemistry</dt></div></main>') == []
 
 
+def definition_list_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Definition list page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "definition-list"]
+
+
+def test_definition_list_with_stray_children_is_flagged(
+        browser, tmp_path):
+    found = definition_list_findings(
+        browser, tmp_path,
+        '<main><h1>Exams</h1><dl><dt>Biology</dt>'
+        '<dd>Hall B, 9am</dd><p>Note</p>Loose text</dl></main>')
+    assert len(found) == 2
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "p"
+    assert "<p> sits directly inside <dl>" in found[0]["detail"]
+    assert '"Note"' in found[0]["detail"]
+    assert "loose text sits directly inside <dl>" in found[1]["detail"]
+    # A description before any term, a term with no description
+    # after it, and stray content inside the allowed div wrapper
+    # flag too.
+    found = definition_list_findings(
+        browser, tmp_path,
+        '<main><h1>Exams</h1><dl><dd>Hall B, 9am</dd>'
+        '<dt>Biology</dt></dl>'
+        '<dl><div><dt>Chemistry</dt><span>Hall A</span>'
+        '<dd>11am</dd></div></dl>'
+        '</main>')
+    assert len(found) == 3
+    assert "<dd> comes before any <dt>" in found[0]["detail"]
+    assert "<dt> inside <dl> has no <dd>" in found[1]["detail"]
+    assert "<span> sits directly inside <div>" in found[2]["detail"]
+
+
+def test_definition_list_with_ordered_groups_not_flagged(
+        browser, tmp_path):
+    # Direct groups, multiple terms and descriptions, script and
+    # template, and the allowed div group wrapper all pass.
+    assert definition_list_findings(
+        browser, tmp_path,
+        '<main><h1>Exams</h1><dl><dt>Biology</dt>'
+        '<dt>Life science</dt><dd>Hall B, 9am</dd>'
+        '<dd>Dr Rao</dd><script>var x = 1;</script>'
+        '<template><dt>Chemistry</dt></template>'
+        '<div><dt>Chemistry</dt><dd>Hall A, 11am</dd></div>'
+        '</dl></main>') == []
+    # A dl whose role overrides its list semantics, a hidden dl
+    # and a hidden stray child are out of scope.
+    assert definition_list_findings(
+        browser, tmp_path,
+        '<main><h1>Exams</h1>'
+        '<dl role="navigation"><p>Home</p></dl>'
+        '<dl hidden><p>Biology</p></dl>'
+        '<dl><dt>Biology</dt><dd>Hall B</dd>'
+        '<p hidden>Note</p></dl></main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

@@ -1312,6 +1312,57 @@ CHECK_JS = """() => {
         element: tag, px: 0});
     });
   });
+  // Definition list item: a <dt> term or <dd> description only
+  // means anything inside a <dl>, either directly or in the
+  // one <div> wrapper HTML allows around each group (the axe
+  // dlitem rule, WCAG 1.3.1). Terms dropped into a plain
+  // <div> or <section> for their bold or indented look lose
+  // the pairing, so a screen reader hears ordinary text with
+  // no list and no term-to-description link. A <dl> whose own
+  // role overrides its list semantics fails too. A <dt> or
+  // <dd> with a role that overrides its term or definition
+  // semantics is out of scope, as are hidden and aria-hidden
+  // items. One finding per stray item.
+  document.querySelectorAll('dt, dd').forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    const implicit = tag === 'dt' ? 'term' : 'definition';
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (role && role !== implicit) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    if (r.width === 0 || r.height === 0 || cs.display === 'none' ||
+        cs.visibility === 'hidden') return;
+    const parent = el.parentElement;
+    const parentTag = parent ? parent.tagName.toLowerCase() : '';
+    const parentRole = parent ?
+      (parent.getAttribute('role') || '').trim().toLowerCase()
+        .split(/\s+/)[0] : '';
+    const isDl = node => {
+      if (!node || node.tagName.toLowerCase() !== 'dl') return false;
+      const nodeRole = (node.getAttribute('role') || '').trim()
+        .toLowerCase().split(/\s+/)[0];
+      return !nodeRole || nodeRole === 'list';
+    };
+    if (isDl(parent)) return;
+    if (parentTag === 'div' &&
+        (!parentRole || parentRole === 'presentation' ||
+         parentRole === 'none') &&
+        isDl(parent.parentElement)) return;
+    const text = (el.textContent || '').trim().slice(0, 40);
+    findings.push({type: 'dlitem', severity: 'major',
+      detail: '<' + tag + '> is inside <' + (parentTag || 'body') +
+        '> instead of a <dl>, so a screen reader does not ' +
+        'announce it as a ' + (tag === 'dt' ? 'term' : 'description') +
+        ' or pair it with its ' +
+        (tag === 'dt' ? 'description' : 'term') +
+        '; wrap the terms and descriptions in a <dl> (a <div> ' +
+        'around each group inside it is fine), or use a heading ' +
+        'and paragraph if it is not a definition list' +
+        (text ? ': "' + text + '"' : ''),
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

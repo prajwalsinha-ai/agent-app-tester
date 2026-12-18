@@ -434,6 +434,20 @@ definition list. A `<dl>` whose own role overrides its list
 semantics flags too. Hidden and aria-hidden items pass, as does
 an item whose role overrides its term or definition semantics.
 
+The definition-list check flags a `<dl>` that does not only
+directly contain properly ordered `<dt>` and `<dd>` groups,
+`<script>`, `<template>`, or a `<div>` wrapping one group, the
+axe `definition-list` rule (WCAG 1.3.1). A heading, paragraph or
+link dropped straight inside, loose text between groups, a
+`<dd>` before any `<dt>`, or a term group with no description
+after it breaks the pairing, so a screen reader may not
+announce the list or may pair a description with the wrong
+term; move the stray child outside the `<dl>`, or turn it into
+a term or description. The same rules apply inside the allowed
+`<div>` wrapper. A `<dl>` whose own role overrides its list
+semantics passes, as do hidden and aria-hidden lists and
+children.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

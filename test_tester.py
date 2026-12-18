@@ -1395,6 +1395,61 @@ def test_list_item_inside_list_not_flagged(browser, tmp_path):
         '<li role="menuitem">Save</li></div></main>') == []
 
 
+def list_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>List page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"] if f["type"] == "list"]
+
+
+def test_list_with_non_li_children_is_flagged(browser, tmp_path):
+    found = list_findings(
+        browser, tmp_path,
+        '<main><h1>Drinks</h1><ul><li>Coffee</li>'
+        '<div>Tea</div><a href="/menu">Menu</a></ul></main>')
+    assert len(found) == 2
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "div"
+    assert "<div> sits directly inside <ul>" in found[0]["detail"]
+    assert '"Tea"' in found[0]["detail"]
+    # A nested list between items, loose text, and an li whose
+    # role overrides its list-item semantics flag too.
+    found = list_findings(
+        browser, tmp_path,
+        '<main><h1>Drinks</h1><ol><li>First</li>'
+        '<ol><li>Nested</li></ol>Loose text'
+        '<li role="menuitem">Save</li></ol></main>')
+    assert len(found) == 3
+    assert "loose text sits directly inside <ol>" in found[1]["detail"]
+
+
+def test_list_with_only_li_children_not_flagged(browser, tmp_path):
+    # li, script, template and a role="listitem" child all pass,
+    # and a nested list inside its parent li is fine.
+    assert list_findings(
+        browser, tmp_path,
+        '<main><h1>Drinks</h1><ul><li>Coffee'
+        '<ul><li>Espresso</li></ul></li>'
+        '<script>var x = 1;</script>'
+        '<template><li>Tea</li></template>'
+        '<div role="listitem">Custom</div></ul></main>') == []
+    # A list whose role overrides its list semantics, a hidden
+    # list and a hidden stray child are out of scope.
+    assert list_findings(
+        browser, tmp_path,
+        '<main><h1>Drinks</h1>'
+        '<ul role="navigation"><div>Home</div></ul>'
+        '<ul hidden><div>Coffee</div></ul>'
+        '<ul><li>Coffee</li><div hidden>Tea</div></ul>'
+        '</main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

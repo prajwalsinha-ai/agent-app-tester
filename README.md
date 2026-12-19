@@ -448,6 +448,15 @@ a term or description. The same rules apply inside the allowed
 semantics passes, as do hidden and aria-hidden lists and
 children.
 
+The scope-attr-valid check flags a `scope` attribute that is not
+on a `<th>`, or whose value is not `row`, `col`, `rowgroup` or
+`colgroup`, the axe `scope-attr-valid` rule (a best practice
+supporting WCAG 1.3.1). `scope="column"` on a header, or `scope`
+on a `<td>`, is ignored, so a screen reader may announce data
+cells with no header or the wrong one; put `scope="col"` or
+`scope="row"` on the header cell itself. Hidden and aria-hidden
+elements pass, as does a `<th>` with no `scope` at all.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

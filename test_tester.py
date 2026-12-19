@@ -1707,6 +1707,50 @@ def test_header_with_data_cells_not_flagged(browser, tmp_path):
         '</main>') == []
 
 
+def valid_lang_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Language parts page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"] if f["type"] == "valid-lang"]
+
+
+def test_malformed_element_lang_is_flagged(browser, tmp_path):
+    found = valid_lang_findings(
+        browser, tmp_path,
+        '<main><h1>Quotes</h1>'
+        '<p lang="english">Hello there</p>'
+        '<blockquote lang="fr_FR">Bonjour le monde</blockquote>'
+        '<span xml:lang="spanish">Hola</span></main>')
+    assert len(found) == 3
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "p"
+    assert 'lang="english"' in found[0]["detail"]
+    assert '"Hello there"' in found[0]["detail"]
+    assert 'lang="fr_FR"' in found[1]["detail"]
+    assert 'lang="spanish"' in found[2]["detail"]
+
+
+def test_valid_element_lang_not_flagged(browser, tmp_path):
+    # Valid tags, an empty lang (unknown language marker), and
+    # hidden or aria-hidden passages all pass; the page-level
+    # lang="en" is left to the html-lang check.
+    assert valid_lang_findings(
+        browser, tmp_path,
+        '<main><h1>Quotes</h1>'
+        '<p lang="fr">Bonjour le monde</p>'
+        '<p lang="zh-Hans-CN">你好</p>'
+        '<p lang="">Language unknown</p>'
+        '<p lang="english" hidden>Ghost</p>'
+        '<p lang="english" aria-hidden="true">Icon text</p>'
+        '</main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

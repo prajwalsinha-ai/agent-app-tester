@@ -480,6 +480,18 @@ in its `headers` attribute counts wherever it sits. Hidden
 and aria-hidden headers and layout tables
 (`role="presentation"`) pass.
 
+The valid-lang check flags a malformed `lang` or `xml:lang` on an
+element inside the page, the axe `valid-lang` rule (WCAG 3.1.2).
+That attribute marks a passage as a different language so a screen
+reader switches voice and pronunciation for it; a value such as
+`english` or `fr_FR` is not a BCP 47 tag, so the passage is read
+in the page language instead. Use a code such as `fr` or `fr-FR`.
+The `<html>` element itself is covered by the html-lang check
+above. An empty `lang=""` means the language is unknown, which is
+a deliberate marker, and hidden or `aria-hidden` elements pass.
+Whether a well-formed tag matches the actual passage language
+cannot be judged automatically, so that is left alone.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

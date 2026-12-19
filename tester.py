@@ -1674,6 +1674,42 @@ CHECK_JS = """() => {
       }
     });
   });
+  // Language of parts: a lang attribute on an element inside
+  // the page marks that passage as a different language, so a
+  // screen reader switches voice and pronunciation for it; a
+  // malformed value such as "english" or "fr_FR" (the axe
+  // valid-lang rule, WCAG 3.1.2) cannot be used, and the
+  // passage is read with the page language instead. The
+  // <html> element itself is covered by the html-lang check
+  // above. An empty lang="" means the language is unknown,
+  // which is a deliberate marker, so it passes, as do hidden
+  // and aria-hidden elements, which are never announced.
+  // Whether a well-formed tag matches the actual passage
+  // language cannot be judged automatically, so that is left
+  // alone. One finding per element.
+  document.querySelectorAll('*').forEach(el => {
+    if (!el.hasAttribute('lang') &&
+        !el.hasAttribute('xml:lang')) return;
+    if (el === doc) return;
+    const value = ([el.getAttribute('lang'),
+      el.getAttribute('xml:lang')]
+      .find(v => v && v.trim()) || '').trim();
+    if (!value) return;
+    if (/^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$/.test(value)) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const tag = el.tagName.toLowerCase();
+    const text = (el.textContent || '').trim().slice(0, 40);
+    findings.push({type: 'valid-lang', severity: 'major',
+      detail: '<' + tag + ' lang="' + value.slice(0, 40) +
+        '"> is not a valid BCP 47 language tag, so a screen ' +
+        'reader cannot switch voice for this passage and ' +
+        'reads it in the page language; use a code such as ' +
+        '"fr" or "fr-FR"' + (text ? ': "' + text + '"' : ''),
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

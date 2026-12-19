@@ -1655,6 +1655,58 @@ def test_valid_headers_attribute_not_flagged(browser, tmp_path):
         '</table></main>') == []
 
 
+def th_has_data_cells_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Header data page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "th-has-data-cells"]
+
+
+def test_header_with_no_data_cells_is_flagged(browser, tmp_path):
+    found = th_has_data_cells_findings(
+        browser, tmp_path,
+        '<main><h1>Exams</h1><table><tr>'
+        '<th scope="col">Subject</th><th scope="col">Room</th>'
+        '</tr><tr><td>Biology</td></tr></table>'
+        '<table><tr><th>Friday</th><th>6</th></tr></table>'
+        '</main>')
+    assert len(found) == 3
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "th"
+    assert "no <td> data cell in the column" in found[0]["detail"]
+    assert '"Room"' in found[0]["detail"]
+    assert '"Friday"' in found[1]["detail"]
+    assert '"6"' in found[2]["detail"]
+
+
+def test_header_with_data_cells_not_flagged(browser, tmp_path):
+    # Column and row headers, colspan/rowspan headers and a
+    # headers= association all pass, as do hidden, aria-hidden
+    # and layout-table headers.
+    assert th_has_data_cells_findings(
+        browser, tmp_path,
+        '<main><h1>Exams</h1><table>'
+        '<tr><th scope="col" colspan="2">Exam</th></tr>'
+        '<tr><th scope="row" rowspan="2">Biology</th>'
+        '<td>Hall B</td></tr><tr><td>9am</td></tr></table>'
+        '<table><tr><th id="note" scope="row">Note</th>'
+        '<th scope="col">Room</th></tr>'
+        '<tr><td>Hall A</td>'
+        '<td headers="note">Bring a pen</td></tr></table>'
+        '<table hidden><tr><th>Ghost</th></tr></table>'
+        '<table role="presentation"><tr><th>Layout</th></tr>'
+        '</table><table><tr>'
+        '<th aria-hidden="true">Icon</th></tr></table>'
+        '</main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

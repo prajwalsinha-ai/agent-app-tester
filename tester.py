@@ -21,8 +21,8 @@ missing or duplicate main/banner/contentinfo landmarks, main,
 banner, contentinfo or complementary landmarks nested inside
 another landmark,
 repeated navigation/complementary/region/search/form
-landmarks with no distinct accessible name, and list items
-outside a list.
+landmarks with no distinct accessible name, list items
+outside a list, and table scope attributes used incorrectly.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -1488,6 +1488,44 @@ CHECK_JS = """() => {
       }
     };
     checkGroup(el, 'dl');
+  });
+  // Scope attribute: scope tells a screen reader which row or
+  // column a header cell labels, but only on a <th> and only
+  // with the values row, col, rowgroup or colgroup (the axe
+  // scope-attr-valid rule, a best practice supporting WCAG
+  // 1.3.1). scope="column" on a <th>, or scope on a <td> or
+  // any other element, is ignored, so data cells may be
+  // announced with no header or the wrong one. Hidden and
+  // aria-hidden elements are out of scope. One finding per
+  // misused scope attribute.
+  document.querySelectorAll('[scope]').forEach(el => {
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const tag = el.tagName.toLowerCase();
+    const value = (el.getAttribute('scope') || '').trim()
+      .toLowerCase();
+    const text = (el.textContent || '').trim().slice(0, 40);
+    if (tag !== 'th') {
+      findings.push({type: 'scope-attr-valid', severity: 'minor',
+        detail: 'scope="' + value + '" sits on a <' + tag +
+          '> instead of a <th>, so a screen reader ignores it ' +
+          'and may announce table cells with no header; move ' +
+          'scope to the header cell, or remove it' +
+          (text ? ': "' + text + '"' : ''),
+        element: tag, px: 0});
+    } else if (!['row', 'col', 'rowgroup', 'colgroup']
+        .includes(value)) {
+      findings.push({type: 'scope-attr-valid', severity: 'minor',
+        detail: '<th> has scope="' + value + '", which is not ' +
+          'row, col, rowgroup or colgroup, so a screen reader ' +
+          'ignores it and may announce data cells with no ' +
+          'header; use scope="col" for a column header or ' +
+          'scope="row" for a row header' +
+          (text ? ': "' + text + '"' : ''),
+        element: tag, px: 0});
+    }
   });
   return findings;
 }"""

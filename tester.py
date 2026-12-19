@@ -1527,6 +1527,51 @@ CHECK_JS = """() => {
         element: tag, px: 0});
     }
   });
+  // Headers attribute: in a complex table a cell's headers
+  // attribute lists the ids of the header cells that describe
+  // it, and a screen reader reads those headers aloud (the axe
+  // td-headers-attr rule, WCAG 1.3.1). Every id must belong to
+  // a <th> in the same table: an id that is missing, mistyped,
+  // on a <td>, on the cell itself, or in another table gives
+  // the screen reader nothing, or the wrong thing, to read.
+  // Hidden and aria-hidden cells are out of scope. One finding
+  // per cell, naming the ids that do not resolve.
+  document.querySelectorAll('td[headers], th[headers]')
+      .forEach(el => {
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const table = el.closest('table');
+    const headerIds = new Set();
+    if (table) {
+      table.querySelectorAll('th[id]').forEach(th => {
+        if (th !== el && th.closest('table') === table) {
+          headerIds.add(th.id);
+        }
+      });
+    }
+    const ids = (el.getAttribute('headers') || '')
+      .split(/\s+/).filter(Boolean);
+    const bad = ids.filter(id => !headerIds.has(id));
+    if (!ids.length || bad.length) {
+      const tag = el.tagName.toLowerCase();
+      const text = (el.textContent || '').trim().slice(0, 40);
+      findings.push({type: 'td-headers-attr', severity: 'major',
+        detail: '<' + tag + '> has headers="' +
+          ids.join(' ') + '", but ' +
+          (!ids.length ? 'it names no header cell'
+            : bad.map(id => '"' + id + '"').join(', ') +
+              (bad.length === 1 ? ' is' : ' are') +
+              ' not the id of a <th> in the same table') +
+          ', so a screen reader cannot announce the right ' +
+          'headers for this cell; point headers at the id of ' +
+          'each <th> in this table, or use scope on the ' +
+          'header cells instead' +
+          (text ? ': "' + text + '"' : ''),
+        element: tag, px: 0});
+    }
+  });
   return findings;
 }"""
 

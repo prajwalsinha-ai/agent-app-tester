@@ -468,6 +468,18 @@ leaves it with nothing, or the wrong thing, to read. Point
 `scope` on the header cells for a simple table. Hidden and
 aria-hidden cells pass, as do cells with no `headers` at all.
 
+The th-has-data-cells check flags a `<th>` with no `<td>` in
+the row or column it heads, the axe `th-has-data-cells` rule
+(WCAG 1.3.1). Marking every cell `<th>` to make a table bold,
+or leaving a header for a column that was emptied, leaves a
+screen reader announcing a header that describes nothing; add
+the data cells, change the header to a `<td>` if it is really
+data, or remove it. `scope` narrows the direction looked in,
+`colspan` and `rowspan` widen it, and a cell naming the header
+in its `headers` attribute counts wherever it sits. Hidden
+and aria-hidden headers and layout tables
+(`role="presentation"`) pass.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

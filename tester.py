@@ -1572,6 +1572,108 @@ CHECK_JS = """() => {
         element: tag, px: 0});
     }
   });
+  // Header cells with no data: a <th> labels the data cells in
+  // its row or column, so a header with no <td> in either
+  // direction describes nothing (the axe th-has-data-cells
+  // rule, WCAG 1.3.1). Marking every cell <th> to make a
+  // table bold, or leaving a header for a column that was
+  // emptied, is the usual cause. scope narrows the direction
+  // (col/colgroup look down the column, row/rowgroup across
+  // the row), colspan and rowspan widen it, and a cell naming
+  // the header in its headers attribute counts wherever it
+  // sits. Hidden and aria-hidden headers, headers whose role
+  // overrides their header semantics, and layout tables
+  // (role="presentation"/"none") are out of scope. One
+  // finding per orphaned header.
+  const cellVisible = el => {
+    if (el.closest('[aria-hidden="true"]')) return false;
+    const cs = getComputedStyle(el);
+    return cs.display !== 'none' &&
+      cs.visibility !== 'hidden' &&
+      cs.visibility !== 'collapse';
+  };
+  document.querySelectorAll('table').forEach(table => {
+    const tableRole = (table.getAttribute('role') || '')
+      .trim().toLowerCase();
+    if (tableRole === 'presentation' || tableRole === 'none') {
+      return;
+    }
+    if (!cellVisible(table)) return;
+    const rows = [...table.querySelectorAll('tr')]
+      .filter(tr => tr.closest('table') === table);
+    const cells = [];
+    const occupied = new Set();
+    rows.forEach((tr, r) => {
+      let c = 0;
+      [...tr.children]
+        .filter(el => ['th', 'td']
+          .includes(el.tagName.toLowerCase()))
+        .forEach(el => {
+          while (occupied.has(r + ',' + c)) c++;
+          const span = (name, max) => {
+            const n = parseInt(el.getAttribute(name), 10);
+            return Number.isFinite(n) && n > 0
+              ? Math.min(n, max) : 1;
+          };
+          const cell = {el, tag: el.tagName.toLowerCase(),
+            r, c, rowspan: span('rowspan', 65534),
+            colspan: span('colspan', 1000)};
+          for (let dr = 0; dr < cell.rowspan; dr++) {
+            for (let dc = 0; dc < cell.colspan; dc++) {
+              occupied.add((r + dr) + ',' + (c + dc));
+            }
+          }
+          cells.push(cell);
+          c += cell.colspan;
+        });
+    });
+    const dataCells = cells.filter(cell => {
+      if (cell.tag !== 'td' || !cellVisible(cell.el)) {
+        return false;
+      }
+      const role = (cell.el.getAttribute('role') || '')
+        .trim().toLowerCase();
+      return role !== 'presentation' && role !== 'none';
+    });
+    cells.filter(cell => cell.tag === 'th').forEach(head => {
+      const role = (head.el.getAttribute('role') || '')
+        .trim().toLowerCase();
+      if (role && role !== 'columnheader' &&
+          role !== 'rowheader') return;
+      if (!cellVisible(head.el)) return;
+      const scope = (head.el.getAttribute('scope') || '')
+        .trim().toLowerCase();
+      const lookDown = scope !== 'row' && scope !== 'rowgroup';
+      const lookAcross = scope !== 'col' &&
+        scope !== 'colgroup';
+      const overlaps = (a, aSpan, b, bSpan) =>
+        a < b + bSpan && b < a + aSpan;
+      const hasData = dataCells.some(cell =>
+        (lookDown && overlaps(head.c, head.colspan,
+            cell.c, cell.colspan)) ||
+        (lookAcross && overlaps(head.r, head.rowspan,
+            cell.r, cell.rowspan)) ||
+        (head.el.id && (cell.el.getAttribute('headers') || '')
+          .split(/\s+/).includes(head.el.id)));
+      if (!hasData) {
+        const text = (head.el.textContent || '').trim()
+          .slice(0, 40);
+        findings.push({type: 'th-has-data-cells',
+          severity: 'major',
+          detail: '<th> has no <td> data cell in the ' +
+            (scope === 'col' || scope === 'colgroup'
+              ? 'column'
+              : scope === 'row' || scope === 'rowgroup'
+                ? 'row' : 'row or column') +
+            ' it heads, so a screen reader announces a ' +
+            'header that describes nothing; add the data ' +
+            'cells, change the header to a <td> if it is ' +
+            'really data, or remove it' +
+            (text ? ': "' + text + '"' : ''),
+          element: 'th', px: 0});
+      }
+    });
+  });
   return findings;
 }"""
 

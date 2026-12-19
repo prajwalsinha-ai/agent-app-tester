@@ -457,6 +457,17 @@ cells with no header or the wrong one; put `scope="col"` or
 `scope="row"` on the header cell itself. Hidden and aria-hidden
 elements pass, as does a `<th>` with no `scope` at all.
 
+The td-headers-attr check flags a cell whose `headers`
+attribute names an id that is not a `<th>` in the same table,
+the axe `td-headers-attr` rule (WCAG 1.3.1). In a complex
+table `headers` lists the header cells that describe a cell,
+and a screen reader reads them aloud; an id that is missing,
+mistyped, on a `<td>`, on the cell itself, or in another table
+leaves it with nothing, or the wrong thing, to read. Point
+`headers` at the id of each `<th>` in the table, or use
+`scope` on the header cells for a simple table. Hidden and
+aria-hidden cells pass, as do cells with no `headers` at all.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

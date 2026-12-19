@@ -1607,6 +1607,54 @@ def test_valid_scope_attribute_not_flagged(browser, tmp_path):
         '<td scope="row" aria-hidden="true">9am</td></main>') == []
 
 
+def td_headers_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Headers page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "td-headers-attr"]
+
+
+def test_broken_headers_attribute_is_flagged(browser, tmp_path):
+    found = td_headers_findings(
+        browser, tmp_path,
+        '<main><h1>Exams</h1><table><tr>'
+        '<th id="subject">Subject</th><td id="room">Hall B</td></tr>'
+        '<tr><td headers="subject rom">Biology</td>'
+        '<td headers="room">9am</td>'
+        '<td id="self" headers="self">Noon</td></tr></table>'
+        '<table><tr><td headers="subject">Chemistry</td></tr>'
+        '</table></main>')
+    assert len(found) == 4
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "td"
+    assert '"rom" is not the id of a <th>' in found[0]["detail"]
+    assert '"Biology"' in found[0]["detail"]
+    assert '"room" is not' in found[1]["detail"]
+    assert '"self" is not' in found[2]["detail"]
+    assert '"subject" is not' in found[3]["detail"]
+
+
+def test_valid_headers_attribute_not_flagged(browser, tmp_path):
+    # Ids of th cells in the same table pass, as do cells with
+    # no headers attribute and hidden or aria-hidden misuse.
+    assert td_headers_findings(
+        browser, tmp_path,
+        '<main><h1>Exams</h1><table><tr>'
+        '<th id="subject">Subject</th><th id="when">When</th></tr>'
+        '<tr><th id="bio" headers="subject">Biology</th>'
+        '<td headers="bio when">9am</td><td>Hall B</td></tr>'
+        '</table><table><tr><td headers="nope" hidden>X</td>'
+        '<td headers="gone" aria-hidden="true">Y</td></tr>'
+        '</table></main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

@@ -492,6 +492,20 @@ a deliberate marker, and hidden or `aria-hidden` elements pass.
 Whether a well-formed tag matches the actual passage language
 cannot be judged automatically, so that is left alone.
 
+The svg-img-alt check flags an `<svg>` with `role="img"`,
+`graphics-document` or `graphics-symbol` and no accessible
+name, the axe `svg-img-alt` rule (WCAG 1.1.1). That role
+announces the drawing as one picture, so a chart, logo or
+meaningful icon with no name is read as just "image" or
+skipped. Unlike `<img>` there is no `alt` attribute: the name
+comes from `aria-label`, `aria-labelledby` pointing at real
+text, or a `<title>` element that is a direct child of the
+`<svg>` (one nested in a `<g>` is not read as the name). An
+svg with no such role is decorative by default and passes, as
+do hidden and `aria-hidden` svgs; a decorative svg next to
+text that already says it should drop the role and take
+`aria-hidden="true"` instead.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

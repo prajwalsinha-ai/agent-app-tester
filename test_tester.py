@@ -1862,6 +1862,57 @@ def test_focusable_or_fitting_scrollable_region_not_flagged(
         '<div class="tall">Not announced</div></div></main>') == []
 
 
+def object_alt_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Object page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+object{{width:200px;height:120px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "object-alt"]
+
+
+def test_unnamed_embedded_object_is_flagged(browser, tmp_path):
+    found = object_alt_findings(
+        browser, tmp_path,
+        '<main><h1>Timetable</h1>'
+        '<object data="timetable.pdf"></object>'
+        '<object data="chart.pdf" title="  "></object>'
+        '<object data="map.pdf" aria-labelledby="missing">'
+        '</object>'
+        '<object data="report.pdf">Fallback text only</object>'
+        '</main>')
+    assert len(found) == 4
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "object"
+    assert 'data="timetable.pdf"' in found[0]["detail"]
+
+
+def test_named_or_decorative_object_not_flagged(browser, tmp_path):
+    # aria-label, aria-labelledby to real text and a title name
+    # it; no data, role presentation, hidden and aria-hidden
+    # objects pass.
+    assert object_alt_findings(
+        browser, tmp_path,
+        '<main><h1>Timetable</h1>'
+        '<object data="timetable.pdf" '
+        'aria-label="Year 7 timetable"></object>'
+        '<p id="chart-name">Revenue by month</p>'
+        '<object data="chart.pdf" '
+        'aria-labelledby="chart-name"></object>'
+        '<object data="map.pdf" title="Campus map"></object>'
+        '<object>Fallback shown as page content</object>'
+        '<object data="deco.pdf" role="presentation"></object>'
+        '<object data="hidden.pdf" hidden></object>'
+        '<object data="quiet.pdf" aria-hidden="true"></object>'
+        '</main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

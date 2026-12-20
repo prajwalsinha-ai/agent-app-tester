@@ -1806,6 +1806,62 @@ def test_named_or_decorative_svg_not_flagged(browser, tmp_path):
         '<circle cx="20" cy="20" r="18"/></svg></main>') == []
 
 
+def scrollable_region_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Scrollable page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+.box{{height:60px;overflow-y:auto}}
+.wide{{width:200px;overflow-x:auto;white-space:nowrap}}
+.tall{{height:300px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "scrollable-region-focusable"]
+
+
+def test_unfocusable_scrollable_region_is_flagged(browser, tmp_path):
+    found = scrollable_region_findings(
+        browser, tmp_path,
+        '<main><h1>Log</h1>'
+        '<div class="box"><div class="tall">Chat history</div></div>'
+        '<pre class="wide">' + "x" * 120 + '</pre>'
+        '<div class="box" tabindex="-1">'
+        '<div class="tall">Removed from tab order</div></div>'
+        '<div class="box"><div class="tall">'
+        '<a href="#x" tabindex="-1">Unreachable link</a>'
+        '</div></div></main>')
+    assert len(found) == 4
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "div"
+    assert "scrolls down" in found[0]["detail"]
+    assert "Chat history" in found[0]["detail"]
+    assert "scrolls sideways" in found[1]["detail"]
+
+
+def test_focusable_or_fitting_scrollable_region_not_flagged(
+        browser, tmp_path):
+    # tabindex="0", a tabbable control inside, content that fits,
+    # overflow hidden, and hidden or aria-hidden regions pass.
+    assert scrollable_region_findings(
+        browser, tmp_path,
+        '<main><h1>Log</h1>'
+        '<div class="box" tabindex="0">'
+        '<div class="tall">Focusable log</div></div>'
+        '<div class="box"><div class="tall">'
+        '<button>Load more</button></div></div>'
+        '<div class="box"><p>Short, fits the box.</p></div>'
+        '<div style="height:60px;overflow:hidden">'
+        '<div class="tall">Clipped, not scrollable</div></div>'
+        '<div class="box" hidden>'
+        '<div class="tall">Hidden</div></div>'
+        '<div class="box" aria-hidden="true">'
+        '<div class="tall">Not announced</div></div></main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

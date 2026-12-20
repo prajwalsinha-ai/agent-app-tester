@@ -532,6 +532,22 @@ fallback as ordinary page content and passes, as do
 `role="presentation"`/`"none"`, hidden and `aria-hidden`
 objects. For a plain image, `<img>` with `alt` is simpler.
 
+The area-alt check flags a clickable `<area href="...">` in an
+image map with no alternative text, the axe `area-alt` rule
+(WCAG 1.1.1 and 2.4.4). Each area is a link whose only label is
+that text, so a campus map, floor plan or product diagram with
+unnamed hotspots leaves a screen reader user guessing where each
+part of the picture leads. The name comes from a non-empty
+`alt` (the preferred fix, written as link text naming the
+destination, not the shape), `aria-label`, `aria-labelledby`
+pointing at real text, or a `title`. An empty `alt` does not
+pass here, unlike a decorative `<img>`: the area is still a
+focusable link, so a region that is not meant to be one should
+lose its `href` instead. An area with no `href` is not active
+and passes, as does one outside a `<map>`, where it renders
+nothing, and hidden or `aria-hidden` maps. The `<img>` using
+the map still needs its own `alt` describing the whole picture.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

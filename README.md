@@ -519,6 +519,19 @@ region that does not actually overflow, one that is itself
 tabbable, and one containing a tabbable control pass, as do hidden
 and `aria-hidden` regions.
 
+The object-alt check flags an `<object data="...">` embed with
+no accessible name, the axe `object-alt` rule (WCAG 1.1.1). The
+embed is announced as one thing, so a PDF timetable, SVG chart
+or map with no name is read as just "object" or skipped. The
+name comes from `aria-label`, `aria-labelledby` pointing at
+real text, or a `title` attribute. Fallback text between the
+tags alone does not name it: it only renders when the embed
+fails to load, so keep it as the loading-failure message and
+add a name as well. An object with no `data` renders its
+fallback as ordinary page content and passes, as do
+`role="presentation"`/`"none"`, hidden and `aria-hidden`
+objects. For a plain image, `<img>` with `alt` is simpler.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

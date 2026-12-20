@@ -23,7 +23,8 @@ another landmark,
 repeated navigation/complementary/region/search/form
 landmarks with no distinct accessible name, list items
 outside a list, table scope attributes used incorrectly, and
-scrollable regions with no keyboard focus stop.
+scrollable regions with no keyboard focus stop, and embedded
+objects with no accessible name.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -1824,6 +1825,50 @@ CHECK_JS = """() => {
         'add tabindex="0" to the scrollable region' +
         (text ? ': "' + text + '"' : ''),
       element: tag, px: 0});
+  });
+  // Object alt: an <object data="..."> embeds a PDF, SVG or
+  // other file as one thing, so with no accessible name a
+  // screen reader announces just "object" or skips it (the
+  // axe object-alt rule, WCAG 1.1.1). The name comes from
+  // aria-label, aria-labelledby pointing at real text, or a
+  // title attribute. Fallback text between the tags alone
+  // does not name it: it only renders when the embed fails
+  // to load, and assistive technology does not read it as
+  // the name while the embed is showing, so keep it as the
+  // loading-failure message and add a name as well. An
+  // object with no data renders its fallback as ordinary
+  // page content and passes, as do role="presentation" or
+  // "none", hidden and aria-hidden objects. One finding per
+  // element.
+  document.querySelectorAll('object').forEach(el => {
+    const data = (el.getAttribute('data') || '').trim();
+    if (!data) return;
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (role === 'presentation' || role === 'none') return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    findings.push({type: 'object-alt', severity: 'major',
+      detail: '<object data="' + data.slice(0, 60) +
+        '"> has no accessible name, so a screen reader ' +
+        'announces just "object" or skips the embed; add ' +
+        'an aria-label, an aria-labelledby pointing at ' +
+        'text, or a title naming what is embedded ' +
+        '(fallback text alone does not name it)',
+      element: 'object', px: 0});
   });
   return findings;
 }"""

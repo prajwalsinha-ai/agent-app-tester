@@ -506,6 +506,19 @@ do hidden and `aria-hidden` svgs; a decorative svg next to
 text that already says it should drop the role and take
 `aria-hidden="true"` instead.
 
+The scrollable-region-focusable check flags a box with
+`overflow: auto` or `overflow: scroll` whose content is taller or
+wider than the box, when neither the box nor anything inside it can
+be reached with the Tab key, the axe `scrollable-region-focusable`
+rule (WCAG 2.1.1). A mouse, touch or scrollbar can scroll it, but a
+keyboard user cannot, so everything past the visible edge is
+unreachable; a code block, wide table wrapper or chat log with
+plain text inside is the usual case. Add `tabindex="0"` to the
+region, with a role and name if its purpose is not obvious. A
+region that does not actually overflow, one that is itself
+tabbable, and one containing a tabbable control pass, as do hidden
+and `aria-hidden` regions.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

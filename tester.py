@@ -23,8 +23,9 @@ another landmark,
 repeated navigation/complementary/region/search/form
 landmarks with no distinct accessible name, list items
 outside a list, table scope attributes used incorrectly, and
-scrollable regions with no keyboard focus stop, and embedded
-objects with no accessible name.
+scrollable regions with no keyboard focus stop, embedded
+objects with no accessible name, and image-map areas with
+no alternative text.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -1869,6 +1870,44 @@ CHECK_JS = """() => {
         'text, or a title naming what is embedded ' +
         '(fallback text alone does not name it)',
       element: 'object', px: 0});
+  });
+  // Area alt: each clickable <area href> in an image map is
+  // a link whose only label is its text alternative, so with
+  // none a screen reader announces the href or nothing and
+  // the destination is a guess (the axe area-alt rule, WCAG
+  // 1.1.1 and 2.4.4). The name comes from a non-empty alt
+  // (the preferred fix, written as link text naming the
+  // destination, not the shape), aria-label, aria-labelledby
+  // pointing at real text, or a title. An empty alt does not
+  // pass here, unlike a decorative <img>: the area is still
+  // a focusable link, so a region that is not meant to be a
+  // link should lose its href instead. An area with no href
+  // is not active and passes, as does one outside a <map>,
+  // where it renders nothing, and hidden or aria-hidden
+  // maps. The <area> itself has no layout box, so there is
+  // no size or display check on it. One finding per area.
+  document.querySelectorAll('map area[href]').forEach(el => {
+    if ((el.getAttribute('alt') || '').trim()) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const href = (el.getAttribute('href') || '').trim();
+    findings.push({type: 'area-alt', severity: 'major',
+      detail: '<area href="' + href.slice(0, 60) +
+        '"> in an image map has no alternative text, so a ' +
+        'screen reader cannot name where this part of the ' +
+        'picture leads; add an alt naming the destination ' +
+        '(an empty alt does not pass while the area is ' +
+        'still a link), or remove the href if the region ' +
+        'is not meant to be one',
+      element: 'area', px: 0});
   });
   return findings;
 }"""

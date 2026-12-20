@@ -1913,6 +1913,73 @@ def test_named_or_decorative_object_not_flagged(browser, tmp_path):
         '</main>') == []
 
 
+def area_alt_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Map page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "area-alt"]
+
+
+def test_unnamed_image_map_area_is_flagged(browser, tmp_path):
+    found = area_alt_findings(
+        browser, tmp_path,
+        '<main><h1>Campus</h1>'
+        '<img src="campus.png" usemap="#campus" '
+        'alt="Campus map">'
+        '<map name="campus">'
+        '<area shape="rect" coords="0,0,50,50" href="/library">'
+        '<area shape="rect" coords="50,0,100,50" href="/gym" '
+        'alt="">'
+        '<area shape="rect" coords="0,50,50,100" href="/cafe" '
+        'alt="  ">'
+        '<area shape="rect" coords="50,50,100,100" href="/lab" '
+        'aria-labelledby="missing">'
+        '</map></main>')
+    assert len(found) == 4
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "area"
+    assert 'href="/library"' in found[0]["detail"]
+
+
+def test_named_or_inactive_image_map_area_not_flagged(browser,
+                                                      tmp_path):
+    # alt, aria-label, aria-labelledby to real text and a
+    # title name it; an area with no href is not a link, one
+    # outside a map renders nothing, and hidden or
+    # aria-hidden maps pass.
+    assert area_alt_findings(
+        browser, tmp_path,
+        '<main><h1>Campus</h1>'
+        '<img src="campus.png" usemap="#campus" '
+        'alt="Campus map">'
+        '<p id="cafe-name">Cafe</p>'
+        '<map name="campus">'
+        '<area shape="rect" coords="0,0,50,50" href="/library" '
+        'alt="Library">'
+        '<area shape="rect" coords="50,0,100,50" href="/gym" '
+        'aria-label="Gym">'
+        '<area shape="rect" coords="0,50,50,100" href="/cafe" '
+        'aria-labelledby="cafe-name">'
+        '<area shape="rect" coords="50,50,100,100" href="/lab" '
+        'title="Science lab">'
+        '<area shape="default" alt="">'
+        '</map>'
+        '<area shape="rect" coords="0,0,10,10" href="/stray">'
+        '<map name="hidden-map" hidden>'
+        '<area shape="rect" coords="0,0,10,10" href="/hidden">'
+        '</map>'
+        '<map name="quiet-map" aria-hidden="true">'
+        '<area shape="rect" coords="0,0,10,10" href="/quiet">'
+        '</map></main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

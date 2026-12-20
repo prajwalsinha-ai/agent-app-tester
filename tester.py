@@ -22,7 +22,8 @@ banner, contentinfo or complementary landmarks nested inside
 another landmark,
 repeated navigation/complementary/region/search/form
 landmarks with no distinct accessible name, list items
-outside a list, and table scope attributes used incorrectly.
+outside a list, table scope attributes used incorrectly, and
+scrollable regions with no keyboard focus stop.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -694,7 +695,7 @@ CHECK_JS = """() => {
     const outerRole = (outer.getAttribute('role') || '').trim();
     const text = (el.textContent || el.value ||
       el.getAttribute('aria-label') || '').trim()
-      .replace(/\s+/g, ' ').slice(0, 40);
+      .replace(/\\s+/g, ' ').slice(0, 40);
     findings.push({type: 'nested-interactive', severity: 'major',
       detail: '<' + tag + '> is nested inside <' + outerTag +
         (outerRole ? ' role="' + outerRole + '"' : '') +
@@ -1752,6 +1753,77 @@ CHECK_JS = """() => {
         '<svg>, or drop the role and add aria-hidden="true" ' +
         'if it is decorative',
       element: 'svg', px: 0});
+  });
+  // Scrollable region focusable: a box with overflow auto or
+  // scroll whose content is taller or wider than the box can be
+  // scrolled with a mouse wheel, touch or scrollbar, but a
+  // keyboard user can only scroll it once it (or something in
+  // it) has focus (the axe scrollable-region-focusable rule,
+  // WCAG 2.1.1). A code block, wide table wrapper or chat log
+  // with plain text inside and no tabindex is the usual case:
+  // everything past the visible edge is unreachable by Tab and
+  // arrow keys, notably in Safari, which does not put scrollable
+  // divs in the tab order by itself. The fix is tabindex="0" on
+  // the region (with a role and name if its purpose is not
+  // obvious). A region that does not actually overflow, one
+  // that is itself tabbable, and one containing a tabbable
+  // control pass, as do hidden and aria-hidden regions. The
+  // page itself is not a region here. One finding per region.
+  const tabbable = el => {
+    if (el.disabled) return false;
+    if ((el.getAttribute('type') || '').toLowerCase() === 'hidden')
+      return false;
+    const tab = (el.getAttribute('tabindex') || '').trim();
+    if (/^[+-]?\d+$/.test(tab)) {
+      if (parseInt(tab, 10) < 0) return false;
+    } else if (!el.matches(
+        'a[href], button, input, select, textarea, summary, ' +
+        'iframe, audio[controls], video[controls]') &&
+        !(el.hasAttribute('contenteditable') &&
+          el.getAttribute('contenteditable') !== 'false')) {
+      return false;
+    }
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return false;
+    return !(el.checkVisibility &&
+      !el.checkVisibility({checkVisibilityCSS: true}));
+  };
+  document.querySelectorAll('body *').forEach(el => {
+    const cs = getComputedStyle(el);
+    const scrollY = (cs.overflowY === 'auto' ||
+        cs.overflowY === 'scroll') &&
+      el.scrollHeight > el.clientHeight + 1;
+    const scrollX = (cs.overflowX === 'auto' ||
+        cs.overflowX === 'scroll') &&
+      el.scrollWidth > el.clientWidth + 1;
+    if (!scrollX && !scrollY) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    if (tabbable(el)) return;
+    const inner = el.querySelectorAll(
+      'a[href], button, input, select, textarea, summary, ' +
+      'iframe, audio[controls], video[controls], ' +
+      '[contenteditable], [tabindex]');
+    if (Array.from(inner).some(tabbable)) return;
+    const tag = el.tagName.toLowerCase();
+    const cls = (typeof el.className === 'string' ?
+      el.className.split(' ')[0] : '');
+    const text = (el.textContent || '').trim()
+      .replace(/\\s+/g, ' ').slice(0, 40);
+    findings.push({type: 'scrollable-region-focusable',
+      severity: 'major',
+      detail: '<' + tag + (cls ? '.' + cls : '') + '> scrolls ' +
+        (scrollX && scrollY ? 'sideways and down' :
+          scrollX ? 'sideways' : 'down') +
+        ' but cannot be reached with the Tab key, so a ' +
+        'keyboard user cannot scroll to the hidden content; ' +
+        'add tabindex="0" to the scrollable region' +
+        (text ? ': "' + text + '"' : ''),
+      element: tag, px: 0});
   });
   return findings;
 }"""

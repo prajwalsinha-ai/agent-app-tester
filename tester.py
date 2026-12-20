@@ -1710,6 +1710,49 @@ CHECK_JS = """() => {
         '"fr" or "fr-FR"' + (text ? ': "' + text + '"' : ''),
       element: tag, px: 0});
   });
+  // SVG image alt: an <svg> given role="img" (or the graphics
+  // roles) is announced as one picture, so with no accessible
+  // name a screen reader says just "image" or skips a chart,
+  // logo or meaningful icon entirely (the axe svg-img-alt
+  // rule, WCAG 1.1.1). Unlike <img> there is no alt attribute:
+  // the name comes from aria-label, aria-labelledby pointing
+  // at real text, or a <title> element that is a direct child
+  // of the <svg> (one nested in a <g> is not read as the
+  // name). An svg with no such role is decorative by default
+  // and passes, as do hidden and aria-hidden svgs. One
+  // finding per element.
+  document.querySelectorAll('svg').forEach(el => {
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (!['img', 'graphics-document', 'graphics-symbol']
+        .includes(role)) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    const title = [...el.children].find(child =>
+      child.tagName.toLowerCase() === 'title' &&
+      (child.textContent || '').trim());
+    if (title) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    findings.push({type: 'svg-img-alt', severity: 'major',
+      detail: '<svg role="' + role + '"> has no accessible ' +
+        'name, so a screen reader announces just "image" ' +
+        'or skips it; add an aria-label, an aria-labelledby ' +
+        'pointing at text, or a <title> child inside the ' +
+        '<svg>, or drop the role and add aria-hidden="true" ' +
+        'if it is decorative',
+      element: 'svg', px: 0});
+  });
   return findings;
 }"""
 

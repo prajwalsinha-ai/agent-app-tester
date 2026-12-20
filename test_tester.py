@@ -1751,6 +1751,61 @@ def test_valid_element_lang_not_flagged(browser, tmp_path):
         '</main>') == []
 
 
+def svg_img_alt_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>SVG page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+svg{{width:40px;height:40px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "svg-img-alt"]
+
+
+def test_unnamed_svg_image_is_flagged(browser, tmp_path):
+    found = svg_img_alt_findings(
+        browser, tmp_path,
+        '<main><h1>Sales</h1>'
+        '<svg role="img"><circle cx="20" cy="20" r="18"/></svg>'
+        '<svg role="graphics-symbol">'
+        '<rect width="40" height="40"/></svg>'
+        '<svg role="img" aria-labelledby="missing">'
+        '<circle cx="20" cy="20" r="18"/></svg>'
+        '<svg role="img"><g><title>Nested title</title></g>'
+        '<circle cx="20" cy="20" r="18"/></svg></main>')
+    assert len(found) == 4
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "svg"
+    assert 'role="img"' in found[0]["detail"]
+    assert 'role="graphics-symbol"' in found[1]["detail"]
+
+
+def test_named_or_decorative_svg_not_flagged(browser, tmp_path):
+    # aria-label, aria-labelledby to real text and a direct
+    # <title> child name it; no role, hidden and aria-hidden
+    # svgs pass.
+    assert svg_img_alt_findings(
+        browser, tmp_path,
+        '<main><h1>Sales</h1>'
+        '<svg role="img" aria-label="Sales chart">'
+        '<circle cx="20" cy="20" r="18"/></svg>'
+        '<p id="chart-name">Revenue by month</p>'
+        '<svg role="img" aria-labelledby="chart-name">'
+        '<circle cx="20" cy="20" r="18"/></svg>'
+        '<svg role="img"><title>Company logo</title>'
+        '<circle cx="20" cy="20" r="18"/></svg>'
+        '<svg aria-hidden="true">'
+        '<circle cx="20" cy="20" r="18"/></svg>'
+        '<svg role="img" aria-hidden="true">'
+        '<circle cx="20" cy="20" r="18"/></svg>'
+        '<svg role="img" hidden>'
+        '<circle cx="20" cy="20" r="18"/></svg></main>') == []
+
+
 def test_run_writes_report(browser, tmp_path):
     out_dir = tmp_path / "run1"
     results, blockers = tester.run_test(

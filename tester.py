@@ -1909,6 +1909,54 @@ CHECK_JS = """() => {
         'is not meant to be one',
       element: 'area', px: 0});
   });
+  // Input button name: an <input type="button">, submit or
+  // reset is a button whose name is its value, so with no
+  // name a screen reader announces just "button" and a
+  // voice-control user cannot say what to press (the axe
+  // input-button-name rule, WCAG 4.1.2). The name comes from
+  // a non-empty value (the preferred fix, since it is also
+  // the visible text), aria-label, aria-labelledby pointing
+  // at real text, or a title. A submit or reset with no
+  // value attribute at all passes: the browser supplies its
+  // default "Submit" or "Reset" text. An empty value
+  // overrides that default and flags, as does a type=button
+  // with no value, which has no default. The form-label and
+  // control-name checks skip these inputs, so this is the
+  // only check that names them. role="presentation"/"none",
+  // hidden and aria-hidden inputs pass. One finding per
+  // element.
+  document.querySelectorAll(
+      'input[type="button"], input[type="submit"], ' +
+      'input[type="reset"]').forEach(el => {
+    const type = (el.getAttribute('type') || '').toLowerCase();
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (role === 'presentation' || role === 'none') return;
+    if ((el.getAttribute('value') || '').trim()) return;
+    if (type !== 'button' && !el.hasAttribute('value')) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    findings.push({type: 'input-button-name', severity: 'major',
+      detail: '<input type="' + type + '"> has no accessible ' +
+        'name, so a screen reader announces just "button"; ' +
+        'set its value to what pressing it does (an empty ' +
+        'value overrides the browser default on submit and ' +
+        'reset), or add an aria-label for an icon-only button',
+      element: 'input', px: 0});
+  });
   return findings;
 }"""
 

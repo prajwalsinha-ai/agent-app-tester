@@ -2050,6 +2050,92 @@ CHECK_JS = """() => {
         'accesskey attributes',
       element: owners[0].tagName.toLowerCase(), px: 0});
   });
+  // Aria valid attr: browsers only act on aria-* names that
+  // exist in WAI-ARIA, so a misspelling such as
+  // aria-labeledby or aria-lable is silently ignored and the
+  // label, state or relationship it was meant to set never
+  // reaches assistive technology (the axe aria-valid-attr
+  // rule, WCAG 4.1.2). The valid list is the WAI-ARIA 1.2
+  // states and properties plus the 1.3 additions already in
+  // use (braillelabel, brailleroledescription, colindextext,
+  // description, rowindextext) and the deprecated but real
+  // dropeffect and grabbed, which are not misspellings. A
+  // close match within two edits is suggested, since a typo
+  // is the usual cause; an invented attribute with no close
+  // match is named without a suggestion. Hidden and
+  // aria-hidden elements are skipped, as in the other
+  // checks. One finding per element, naming every unknown
+  // attribute on it.
+  const validAriaAttrs = new Set([
+    'aria-activedescendant', 'aria-atomic',
+    'aria-autocomplete', 'aria-braillelabel',
+    'aria-brailleroledescription', 'aria-busy',
+    'aria-checked', 'aria-colcount', 'aria-colindex',
+    'aria-colindextext', 'aria-colspan', 'aria-controls',
+    'aria-current', 'aria-describedby', 'aria-description',
+    'aria-details', 'aria-disabled', 'aria-dropeffect',
+    'aria-errormessage', 'aria-expanded', 'aria-flowto',
+    'aria-grabbed', 'aria-haspopup', 'aria-hidden',
+    'aria-invalid', 'aria-keyshortcuts', 'aria-label',
+    'aria-labelledby', 'aria-level', 'aria-live',
+    'aria-modal', 'aria-multiline', 'aria-multiselectable',
+    'aria-orientation', 'aria-owns', 'aria-placeholder',
+    'aria-posinset', 'aria-pressed', 'aria-readonly',
+    'aria-relevant', 'aria-required', 'aria-roledescription',
+    'aria-rowcount', 'aria-rowindex', 'aria-rowindextext',
+    'aria-rowspan', 'aria-selected', 'aria-setsize',
+    'aria-sort', 'aria-valuemax', 'aria-valuemin',
+    'aria-valuenow', 'aria-valuetext']);
+  const editDistance = (a, b) => {
+    const row = Array.from({length: b.length + 1},
+      (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      let prev = row[0];
+      row[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const cur = row[j];
+        row[j] = Math.min(row[j] + 1, row[j - 1] + 1,
+          prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = cur;
+      }
+    }
+    return row[b.length];
+  };
+  document.querySelectorAll('*').forEach(el => {
+    const unknown = [...el.attributes]
+      .map(attr => attr.name.toLowerCase())
+      .filter(name => name.startsWith('aria-') &&
+        !validAriaAttrs.has(name));
+    if (!unknown.length) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (el.getClientRects().length === 0) return;
+    const tag = el.tagName.toLowerCase();
+    const named = unknown.map(name => {
+      let best = null;
+      let bestDistance = 3;
+      validAriaAttrs.forEach(valid => {
+        const distance = editDistance(name, valid);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = valid;
+        }
+      });
+      return name + (best ? ' (did you mean ' + best + '?)'
+        : '');
+    });
+    findings.push({type: 'aria-valid-attr', severity: 'major',
+      detail: '<' + tag + '> uses unknown ARIA attribute' +
+        (unknown.length > 1 ? 's ' : ' ') + named.join(', ') +
+        ', which browsers ignore, so the label, state or ' +
+        'relationship it was meant to set never reaches ' +
+        'assistive technology; correct the spelling to a ' +
+        'real WAI-ARIA attribute, or remove it',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

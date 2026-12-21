@@ -598,6 +598,22 @@ or dropping `accesskey` altogether in favour of headings,
 landmarks and a skip link. One finding per duplicated key,
 naming every element that shares it.
 
+The aria-valid-attr check flags an `aria-*` attribute name that
+does not exist in WAI-ARIA, the axe `aria-valid-attr` rule
+(WCAG 4.1.2). Browsers silently ignore unknown attributes, so
+`aria-labeledby` or `aria-lable` looks right in the code while
+the label, state or relationship it was meant to set never
+reaches assistive technology. The valid list covers the
+WAI-ARIA 1.2 states and properties, the 1.3 additions already
+in use (`aria-description`, `aria-braillelabel` and similar),
+and the deprecated but real `aria-dropeffect` and
+`aria-grabbed`, which are not misspellings. A close match is
+suggested when one exists, since a typo is the usual cause; an
+invented attribute with no close match is named without a
+suggestion. Hidden and `aria-hidden` elements are skipped, as
+in the other checks. One finding per element, naming every
+unknown attribute on it.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

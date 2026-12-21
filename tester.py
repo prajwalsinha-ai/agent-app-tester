@@ -24,8 +24,8 @@ repeated navigation/complementary/region/search/form
 landmarks with no distinct accessible name, list items
 outside a list, table scope attributes used incorrectly, and
 scrollable regions with no keyboard focus stop, embedded
-objects with no accessible name, and image-map areas with
-no alternative text.
+objects with no accessible name, image-map areas with
+no alternative text, and duplicate accesskey shortcuts.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -2001,6 +2001,54 @@ CHECK_JS = """() => {
         'aria-label naming what it shows, or drop the role ' +
         'and add aria-hidden="true" if it is decorative',
       element: tag, px: 0});
+  });
+  // Accesskeys: an accesskey is a keyboard shortcut to one
+  // element, so two visible elements sharing a key make the
+  // shortcut unpredictable: browsers variously activate the
+  // first, the last, or only move focus between them, and a
+  // keyboard user may never reach the one they wanted (the
+  // axe accesskeys rule, a best practice supporting WCAG
+  // 2.1.1). Keys compare case-insensitively, so "s" and "S"
+  // clash, and the attribute may list several fallback keys
+  // separated by spaces, each of which must be unique across
+  // the page; repeats within one element are harmless. A
+  // hidden element is skipped, as in axe, though its key can
+  // still fire, so removing stale shortcuts is safer. An
+  // aria-hidden element still counts: the shortcut works
+  // even though assistive technology does not announce it.
+  // One finding per duplicated key.
+  const accesskeyOwners = new Map();
+  document.querySelectorAll('[accesskey]').forEach(el => {
+    if (el.closest('[hidden]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (el.getClientRects().length === 0) return;
+    const keys = new Set((el.getAttribute('accesskey') || '')
+      .trim().split(/\s+/).filter(Boolean)
+      .map(key => key.toUpperCase()));
+    keys.forEach(key => {
+      if (!accesskeyOwners.has(key)) accesskeyOwners.set(key, []);
+      accesskeyOwners.get(key).push(el);
+    });
+  });
+  accesskeyOwners.forEach((owners, key) => {
+    if (owners.length < 2) return;
+    const names = owners.map(el => {
+      const text = (el.textContent || el.value ||
+        el.getAttribute('aria-label') || '').trim()
+        .replace(/\s+/g, ' ').slice(0, 30);
+      return '<' + el.tagName.toLowerCase() + '>' +
+        (text ? ' "' + text + '"' : '');
+    });
+    findings.push({type: 'accesskeys', severity: 'major',
+      detail: 'accesskey "' + key + '" is shared by ' +
+        owners.length + ' elements (' + names.join(', ') +
+        '), so the keyboard shortcut is unpredictable and ' +
+        'may never reach the one a keyboard user wants; ' +
+        'give each element its own key, or remove the ' +
+        'accesskey attributes',
+      element: owners[0].tagName.toLowerCase(), px: 0});
   });
   return findings;
 }"""

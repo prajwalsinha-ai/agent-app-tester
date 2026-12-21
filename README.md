@@ -548,6 +548,21 @@ and passes, as does one outside a `<map>`, where it renders
 nothing, and hidden or `aria-hidden` maps. The `<img>` using
 the map still needs its own `alt` describing the whole picture.
 
+The input-button-name check flags an `<input type="button">`,
+`type="submit"` or `type="reset"` with no accessible name, the
+axe `input-button-name` rule (WCAG 4.1.2). The button's name is
+its `value`, which is also its visible text, so set the value to
+what pressing it does; `aria-label`, `aria-labelledby` pointing
+at real text, or a `title` also name it, which suits an
+icon-only button styled with a background image. A submit or
+reset with no `value` attribute at all passes, because the
+browser supplies its default "Submit" or "Reset" text, but an
+empty `value=""` overrides that default and flags, as does a
+`type="button"` with no value, which has no default. The
+form-label and control-name checks skip these inputs, so this is
+the only check that names them. `role="presentation"`/`"none"`,
+hidden and `aria-hidden` inputs pass.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

@@ -2354,3 +2354,58 @@ def test_named_or_hidden_role_img_not_flagged(browser, tmp_path):
         '<span aria-hidden="true">'
         '<span role="img">★</span></span>'
         '</main>') == []
+
+
+def accesskeys_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Shortcuts page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+a,button{{display:inline-block;min-width:44px;min-height:44px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "accesskeys"]
+
+
+def test_duplicate_accesskeys_are_flagged(browser, tmp_path):
+    # Keys clash case-insensitively, a fallback key in a
+    # space-separated list clashes too, and three owners of
+    # one key produce one finding naming all of them.
+    found = accesskeys_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<a href="/search" accesskey="s">Search</a>'
+        '<button accesskey="S">Subscribe</button>'
+        '<a href="/home" accesskey="h">Home</a>'
+        '<a href="/top" accesskey="t h">Back to top</a>'
+        '<a href="/help" accesskey="h">Help</a>'
+        '</main>')
+    assert len(found) == 2
+    by_key = {f["detail"].split('"')[1]: f for f in found}
+    assert by_key["S"]["severity"] == "major"
+    assert "shared by 2 elements" in by_key["S"]["detail"]
+    assert "shared by 3 elements" in by_key["H"]["detail"]
+    assert "Back to top" in by_key["H"]["detail"]
+
+
+def test_unique_or_hidden_accesskeys_not_flagged(browser,
+                                                 tmp_path):
+    # Distinct keys, a repeat within one element, an empty
+    # accesskey and a hidden duplicate all pass; an
+    # aria-hidden element still counts, so it is not used
+    # as a passing case here.
+    assert accesskeys_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<a href="/search" accesskey="s">Search</a>'
+        '<a href="/home" accesskey="h H">Home</a>'
+        '<button accesskey="">Subscribe</button>'
+        '<a href="/old" accesskey="s" hidden>Old search</a>'
+        '<span style="display:none">'
+        '<a href="/older" accesskey="h">Older home</a></span>'
+        '</main>') == []

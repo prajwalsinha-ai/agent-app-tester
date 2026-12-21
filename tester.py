@@ -1957,6 +1957,51 @@ CHECK_JS = """() => {
         'reset), or add an aria-label for an icon-only button',
       element: 'input', px: 0});
   });
+  // Role img alt: an element given role="img" (an icon font,
+  // emoji, star rating or background-image div) is announced
+  // as one picture and its children are presentational, so
+  // with no accessible name a screen reader says just
+  // "image" or skips it (the axe role-img-alt rule, WCAG
+  // 1.1.1). The name comes from aria-label, aria-labelledby
+  // pointing at real text, or a title. Text inside does not
+  // name it, and neither does an alt attribute on a div or
+  // span, where alt is not valid. Native <img> and <svg>
+  // are covered by the image-alt and svg-img-alt checks,
+  // and <object> by object-alt, so they pass here to avoid
+  // double reporting. Hidden and aria-hidden elements pass;
+  // a decorative icon should drop the role and use
+  // aria-hidden="true" instead. One finding per element.
+  document.querySelectorAll('[role]').forEach(el => {
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (role !== 'img') return;
+    const tag = el.tagName.toLowerCase();
+    if (['img', 'svg', 'object', 'area', 'input']
+        .includes(tag)) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    findings.push({type: 'role-img-alt', severity: 'major',
+      detail: '<' + tag + ' role="img"> has no accessible ' +
+        'name, so a screen reader announces just "image" ' +
+        'or skips it (text inside and an alt attribute on ' +
+        'a non-image element do not name it); add an ' +
+        'aria-label naming what it shows, or drop the role ' +
+        'and add aria-hidden="true" if it is decorative',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

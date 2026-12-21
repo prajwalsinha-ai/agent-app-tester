@@ -2244,3 +2244,57 @@ def test_cli_export_bad_format_exit_2(tmp_path, capsys):
         "anna": [finding("clipped-text", "card clips its content")]})
     assert tester.main(["export", str(run_dir), "--format", "json"]) == 2
     assert "unsupported export format" in capsys.readouterr().err
+
+
+def input_button_name_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Form page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+input{{min-width:44px;min-height:44px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "input-button-name"]
+
+
+def test_unnamed_input_button_is_flagged(browser, tmp_path):
+    found = input_button_name_findings(
+        browser, tmp_path,
+        '<main><h1>Checkout</h1><form>'
+        '<input type="button">'
+        '<input type="submit" value="">'
+        '<input type="reset" value="  ">'
+        '<input type="button" aria-labelledby="missing">'
+        '</form></main>')
+    assert len(found) == 4
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "input"
+    assert 'type="button"' in found[0]["detail"]
+
+
+def test_named_or_default_input_button_not_flagged(browser,
+                                                   tmp_path):
+    # A value, aria-label, aria-labelledby to real text and a
+    # title name it; submit and reset with no value attribute
+    # keep the browser default text, and role presentation,
+    # hidden and aria-hidden inputs pass.
+    assert input_button_name_findings(
+        browser, tmp_path,
+        '<main><h1>Checkout</h1><form>'
+        '<input type="button" value="More options">'
+        '<input type="submit">'
+        '<input type="reset">'
+        '<input type="button" aria-label="Close">'
+        '<span id="pay-name">Pay now</span>'
+        '<input type="submit" value="" '
+        'aria-labelledby="pay-name">'
+        '<input type="button" title="Help">'
+        '<input type="button" role="presentation">'
+        '<input type="button" hidden>'
+        '<span aria-hidden="true">'
+        '<input type="button"></span>'
+        '</form></main>') == []

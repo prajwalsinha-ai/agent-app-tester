@@ -563,6 +563,19 @@ form-label and control-name checks skip these inputs, so this is
 the only check that names them. `role="presentation"`/`"none"`,
 hidden and `aria-hidden` inputs pass.
 
+The role-img-alt check flags an element with `role="img"` and no
+accessible name, the axe `role-img-alt` rule (WCAG 1.1.1). Icon
+fonts, emoji, star ratings and background-image divs are the usual
+case: the role makes assistive technology treat the element as one
+picture and its children as presentational, so the text inside
+does not name it, and neither does an `alt` attribute on a `div` or
+`span`, where `alt` is not valid. The name comes from `aria-label`,
+`aria-labelledby` pointing at real text, or a `title`. Native
+`<img>` and `<svg>` are covered by the image-alt and svg-img-alt
+checks and `<object>` by object-alt, so they are not reported
+twice. Hidden and `aria-hidden` elements pass; a decorative icon
+should drop the role and use `aria-hidden="true"` instead.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

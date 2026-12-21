@@ -576,6 +576,28 @@ checks and `<object>` by object-alt, so they are not reported
 twice. Hidden and `aria-hidden` elements pass; a decorative icon
 should drop the role and use `aria-hidden="true"` instead.
 
+The accesskeys check flags a keyboard shortcut shared by two
+or more visible elements, the axe `accesskeys` rule (a best
+practice supporting WCAG 2.1.1). An `accesskey` is meant to
+take a keyboard user straight to one link or button, so when
+the header Search link and the footer Subscribe button both
+use `s`, browsers disagree about what the shortcut does:
+some activate the first match, some the last, some only move
+focus between them, and the element the user wanted may be
+unreachable by that key. Keys compare case-insensitively, so
+`s` and `S` clash, and an element listing fallback keys such
+as `accesskey="t h"` must keep every one of them unique
+across the page; a repeat within the same element is
+harmless. Hidden elements are skipped, as in axe, though
+their keys can still fire, so removing a stale shortcut is
+safer than hiding its element. An `aria-hidden` element still
+counts, because its shortcut works even though assistive
+technology does not announce it. The fix is one key per
+element, chosen to avoid browser and screen reader shortcuts,
+or dropping `accesskey` altogether in favour of headings,
+landmarks and a skip link. One finding per duplicated key,
+naming every element that shares it.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

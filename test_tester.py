@@ -2298,3 +2298,59 @@ def test_named_or_default_input_button_not_flagged(browser,
         '<span aria-hidden="true">'
         '<input type="button"></span>'
         '</form></main>') == []
+
+
+def role_img_alt_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Rating page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+[role="img"]{{display:inline-block;min-width:24px;min-height:24px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "role-img-alt"]
+
+
+def test_unnamed_role_img_is_flagged(browser, tmp_path):
+    # Text inside does not name it (children are
+    # presentational), alt is invalid on a div, and an empty
+    # aria-label or dangling aria-labelledby names nothing.
+    found = role_img_alt_findings(
+        browser, tmp_path,
+        '<main><h1>Reviews</h1>'
+        '<span role="img">★★★★★</span>'
+        '<div role="img" alt="Sales chart"></div>'
+        '<span role="img" aria-label=""></span>'
+        '<span role="img" aria-labelledby="missing"></span>'
+        '</main>')
+    assert len(found) == 4
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "span"
+    assert 'role="img"' in found[0]["detail"]
+
+
+def test_named_or_hidden_role_img_not_flagged(browser, tmp_path):
+    # aria-label, aria-labelledby to real text and a title
+    # name it; native img/svg are covered by their own
+    # checks, and hidden and aria-hidden elements pass.
+    assert role_img_alt_findings(
+        browser, tmp_path,
+        '<main><h1>Reviews</h1>'
+        '<span role="img" aria-label="4.5 out of 5 stars">'
+        '★★★★★</span>'
+        '<span id="rating-name">4.5 out of 5 stars</span>'
+        '<span role="img" aria-labelledby="rating-name">'
+        '★★★★★</span>'
+        '<div role="img" title="Sales chart"></div>'
+        '<img role="img" src="chart.png" alt="Sales chart">'
+        '<svg role="img" aria-label="Logo" width="24" '
+        'height="24"></svg>'
+        '<span role="img" hidden>★</span>'
+        '<span aria-hidden="true">'
+        '<span role="img">★</span></span>'
+        '</main>') == []

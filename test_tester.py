@@ -2409,3 +2409,66 @@ def test_unique_or_hidden_accesskeys_not_flagged(browser,
         '<span style="display:none">'
         '<a href="/older" accesskey="h">Older home</a></span>'
         '</main>') == []
+
+
+def aria_valid_attr_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>ARIA page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+a,button{{display:inline-block;min-width:44px;min-height:44px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-valid-attr"]
+
+
+def test_unknown_aria_attributes_are_flagged(browser, tmp_path):
+    # A misspelling gets a close-match suggestion, two bad
+    # attributes on one element share one finding, and an
+    # invented attribute with no close match gets none.
+    found = aria_valid_attr_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<span id="save-name">Save</span>'
+        '<button aria-labeledby="save-name">Save</button>'
+        '<button aria-lable="Close" aria-expandedd="false">'
+        'Close</button>'
+        '<div aria-teleport="true">Panel</div>'
+        '</main>')
+    assert len(found) == 3
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "button"
+    assert "aria-labeledby" in found[0]["detail"]
+    assert "did you mean aria-labelledby?" in found[0]["detail"]
+    assert "aria-lable" in found[1]["detail"]
+    assert "aria-expandedd" in found[1]["detail"]
+    assert "did you mean aria-expanded?" in found[1]["detail"]
+    assert "aria-teleport" in found[2]["detail"]
+    assert "did you mean" not in found[2]["detail"]
+
+
+def test_valid_or_hidden_aria_attributes_not_flagged(
+        browser, tmp_path):
+    # Real WAI-ARIA names pass, including 1.3 additions and
+    # the deprecated dropeffect/grabbed; a typo on a hidden
+    # or aria-hidden element is skipped like other checks.
+    assert aria_valid_attr_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<button aria-label="Save" aria-expanded="false" '
+        'aria-keyshortcuts="s">Save</button>'
+        '<div role="img" aria-description="Sales chart" '
+        'aria-braillelabel="Sales chart"></div>'
+        '<div aria-dropeffect="move" aria-grabbed="false">'
+        'Draggable</div>'
+        '<button aria-lable="Old" hidden>Old</button>'
+        '<span aria-hidden="true">'
+        '<span aria-lable="Icon">★</span></span>'
+        '<span style="display:none">'
+        '<span aria-lable="Gone">Gone</span></span>'
+        '</main>') == []

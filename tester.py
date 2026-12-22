@@ -25,7 +25,9 @@ landmarks with no distinct accessible name, list items
 outside a list, table scope attributes used incorrectly, and
 scrollable regions with no keyboard focus stop, embedded
 objects with no accessible name, image-map areas with
-no alternative text, and duplicate accesskey shortcuts.
+no alternative text, duplicate accesskey shortcuts,
+unknown ARIA attribute names, and ARIA attributes with
+values their type does not accept.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -2134,6 +2136,117 @@ CHECK_JS = """() => {
         'relationship it was meant to set never reaches ' +
         'assistive technology; correct the spelling to a ' +
         'real WAI-ARIA attribute, or remove it',
+      element: tag, px: 0});
+  });
+  // Aria valid attr value: a correctly named aria-* attribute
+  // still does nothing when its value is not one its type
+  // accepts, so aria-expanded="yes" or aria-current="active"
+  // silently loses the state it was meant to announce (the
+  // axe aria-valid-attr-value rule, WCAG 4.1.2). Each typed
+  // attribute is checked against its WAI-ARIA value type:
+  // booleans, booleans that also accept undefined, tristates,
+  // single tokens, token lists, integers and numbers. Values
+  // are trimmed and lowercased first, as browsers match these
+  // tokens case-insensitively. Free-text attributes (label,
+  // valuetext, ...) and ID references (labelledby, controls,
+  // ...) are not checked here: a referenced element may be
+  // rendered after this scan, so a missing id is not proof
+  // of a mistake. Hidden and aria-hidden elements are
+  // skipped, as in the other checks, but an invalid
+  // aria-hidden value itself is still caught, since it does
+  // not hide anything. One finding per element, naming every
+  // bad attribute, the value found and what was expected.
+  const ariaValueTypes = {
+    'aria-atomic': ['true', 'false'],
+    'aria-busy': ['true', 'false'],
+    'aria-disabled': ['true', 'false'],
+    'aria-modal': ['true', 'false'],
+    'aria-multiline': ['true', 'false'],
+    'aria-multiselectable': ['true', 'false'],
+    'aria-readonly': ['true', 'false'],
+    'aria-required': ['true', 'false'],
+    'aria-expanded': ['true', 'false', 'undefined', ''],
+    'aria-grabbed': ['true', 'false', 'undefined', ''],
+    'aria-hidden': ['true', 'false', 'undefined', ''],
+    'aria-selected': ['true', 'false', 'undefined', ''],
+    'aria-checked': ['true', 'false', 'mixed', 'undefined'],
+    'aria-pressed': ['true', 'false', 'mixed', 'undefined'],
+    'aria-autocomplete': ['inline', 'list', 'both', 'none'],
+    'aria-current': ['page', 'step', 'location', 'date',
+      'time', 'true', 'false'],
+    'aria-haspopup': ['false', 'true', 'menu', 'listbox',
+      'tree', 'grid', 'dialog'],
+    'aria-invalid': ['grammar', 'false', 'spelling', 'true'],
+    'aria-live': ['assertive', 'off', 'polite'],
+    'aria-orientation': ['horizontal', 'undefined',
+      'vertical'],
+    'aria-sort': ['ascending', 'descending', 'none',
+      'other']};
+  const ariaTokenLists = {
+    'aria-dropeffect': ['copy', 'execute', 'link', 'move',
+      'none', 'popup'],
+    'aria-relevant': ['additions', 'all', 'removals',
+      'text']};
+  const ariaIntegers = {
+    'aria-colcount': -1, 'aria-colindex': 1,
+    'aria-colspan': 1, 'aria-level': 1, 'aria-posinset': 1,
+    'aria-rowcount': -1, 'aria-rowindex': 1,
+    'aria-rowspan': 1, 'aria-setsize': -1};
+  const ariaNumbers = new Set(['aria-valuemax',
+    'aria-valuemin', 'aria-valuenow']);
+  document.querySelectorAll('*').forEach(el => {
+    const bad = [];
+    [...el.attributes].forEach(attr => {
+      const name = attr.name.toLowerCase();
+      const value = attr.value.trim().toLowerCase();
+      if (ariaValueTypes[name]) {
+        const allowed = ariaValueTypes[name];
+        if (!allowed.includes(value)) {
+          bad.push(name + '="' + attr.value + '" (expected ' +
+            allowed.filter(v => v).join(', ') + ')');
+        }
+      } else if (ariaTokenLists[name]) {
+        const allowed = ariaTokenLists[name];
+        const tokens = value.split(/\\s+/).filter(Boolean);
+        if (!tokens.length ||
+            tokens.some(t => !allowed.includes(t))) {
+          bad.push(name + '="' + attr.value + '" (expected ' +
+            'one or more of ' + allowed.join(', ') + ')');
+        }
+      } else if (name in ariaIntegers) {
+        const min = ariaIntegers[name];
+        const num = /^-?\\d+$/.test(value) ?
+          parseInt(value, 10) : NaN;
+        if (!(num >= min) || num === 0) {
+          bad.push(name + '="' + attr.value + '" (expected ' +
+            'a whole number' +
+            (min === 1 ? ' of 1 or more' :
+              ', -1 or 1 or more') + ')');
+        }
+      } else if (ariaNumbers.has(name)) {
+        if (value !== '' &&
+            !/^-?(\\d+\\.?\\d*|\\.\\d+)$/.test(value)) {
+          bad.push(name + '="' + attr.value +
+            '" (expected a number)');
+        }
+      }
+    });
+    if (!bad.length) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (el.getClientRects().length === 0) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'aria-valid-attr-value',
+      severity: 'major',
+      detail: '<' + tag + '> has invalid ARIA attribute ' +
+        'value' + (bad.length > 1 ? 's ' : ' ') +
+        bad.join(', ') + ', which assistive technology ' +
+        'ignores, so the state it was meant to announce ' +
+        'never reaches the user; use one of the values ' +
+        'the attribute accepts',
       element: tag, px: 0});
   });
   return findings;

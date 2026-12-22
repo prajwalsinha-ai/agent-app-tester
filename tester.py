@@ -27,8 +27,9 @@ scrollable regions with no keyboard focus stop, embedded
 objects with no accessible name, image-map areas with
 no alternative text, duplicate accesskey shortcuts,
 unknown ARIA attribute names, ARIA attributes with
-values their type does not accept, and role values that
-are not valid WAI-ARIA roles.
+values their type does not accept, role values that
+are not valid WAI-ARIA roles, and widget roles missing
+the state or property WAI-ARIA requires for them.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -2341,6 +2342,92 @@ CHECK_JS = """() => {
         'native semantics and is not announced as intended; ' +
         'use a real WAI-ARIA role, or remove the attribute ' +
         'and use the native element instead',
+      element: tag, px: 0});
+  });
+  // Aria required attr: some widget roles only mean
+  // anything with their state or value attached, so a
+  // role="checkbox" with no aria-checked, a slider with no
+  // aria-valuenow or a combobox with no aria-expanded is
+  // announced as a control with no state (the axe
+  // aria-required-attr rule, WCAG 4.1.2). Only the
+  // context-independent requirements are checked: checked
+  // for checkbox, radio, switch, menuitemcheckbox and
+  // menuitemradio; valuenow for slider, scrollbar and a
+  // focusable separator; controls for scrollbar, and for a
+  // combobox only while it is expanded; expanded for
+  // combobox; level for heading. A native element that
+  // supplies the state itself passes without the attribute
+  // (a real checkbox, radio or range input, an h1-h6, a
+  // select or an input with a datalist), and a slider with
+  // a meaningful aria-valuetext passes without valuenow,
+  // as in axe. An empty value provides no state, so it
+  // counts as missing. Hidden and aria-hidden elements
+  // are skipped, as in the other checks. One finding per
+  // element, naming every missing attribute.
+  const requiredAttrs = {
+    'checkbox': ['aria-checked'],
+    'radio': ['aria-checked'],
+    'switch': ['aria-checked'],
+    'menuitemcheckbox': ['aria-checked'],
+    'menuitemradio': ['aria-checked'],
+    'slider': ['aria-valuenow'],
+    'scrollbar': ['aria-controls', 'aria-valuenow'],
+    'combobox': ['aria-expanded'],
+    'heading': ['aria-level']};
+  document.querySelectorAll('[role]').forEach(el => {
+    const tokens = (el.getAttribute('role') || '')
+      .trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const role = tokens.find(t => requiredAttrs[t] ||
+      t === 'separator');
+    if (!role) return;
+    const tag = el.tagName.toLowerCase();
+    const type = (el.getAttribute('type') || '').toLowerCase();
+    if (role === 'checkbox' && tag === 'input' &&
+        type === 'checkbox') return;
+    if (role === 'radio' && tag === 'input' &&
+        type === 'radio') return;
+    if (role === 'switch' && tag === 'input' &&
+        type === 'checkbox') return;
+    if (role === 'slider' && tag === 'input' &&
+        type === 'range') return;
+    if (role === 'heading' && /^h[1-6]$/.test(tag)) return;
+    if (role === 'combobox' && (tag === 'select' ||
+        (tag === 'input' && el.hasAttribute('list')))) return;
+    let required = requiredAttrs[role] || [];
+    if (role === 'separator') {
+      const tab = el.getAttribute('tabindex');
+      if (tab === null || parseInt(tab, 10) < 0) return;
+      required = ['aria-valuenow'];
+    }
+    if (role === 'combobox' &&
+        (el.getAttribute('aria-expanded') || '')
+          .trim().toLowerCase() === 'true') {
+      required = [...required, 'aria-controls'];
+    }
+    const missing = required.filter(name => {
+      const value = el.getAttribute(name);
+      if (value !== null && value.trim() !== '') return false;
+      if (name === 'aria-valuenow' && role === 'slider' &&
+          (el.getAttribute('aria-valuetext') || '')
+            .trim() !== '') return false;
+      return true;
+    });
+    if (!missing.length) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (el.getClientRects().length === 0) return;
+    findings.push({type: 'aria-required-attr',
+      severity: 'major',
+      detail: '<' + tag + '> has role="' + role + '" but ' +
+        'no ' + missing.join(' or ') + ', which that role ' +
+        'requires, so assistive technology announces a ' +
+        'control with no state or value; add ' +
+        missing.join(' and ') + ' and keep it updated as ' +
+        'the control changes, or use the native element ' +
+        'that supplies the state itself',
       element: tag, px: 0});
   });
   return findings;

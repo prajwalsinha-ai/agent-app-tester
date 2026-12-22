@@ -26,8 +26,9 @@ outside a list, table scope attributes used incorrectly, and
 scrollable regions with no keyboard focus stop, embedded
 objects with no accessible name, image-map areas with
 no alternative text, duplicate accesskey shortcuts,
-unknown ARIA attribute names, and ARIA attributes with
-values their type does not accept.
+unknown ARIA attribute names, ARIA attributes with
+values their type does not accept, and role values that
+are not valid WAI-ARIA roles.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -2247,6 +2248,99 @@ CHECK_JS = """() => {
         'ignores, so the state it was meant to announce ' +
         'never reaches the user; use one of the values ' +
         'the attribute accepts',
+      element: tag, px: 0});
+  });
+  // Aria roles: the role attribute only changes how assistive
+  // technology announces an element when its value is a real
+  // WAI-ARIA role, so a misspelling such as role="buton" or
+  // an invented role="card" is silently ignored and the
+  // element keeps its native (often generic) semantics (the
+  // axe aria-roles rule, WCAG 4.1.2). Abstract roles such as
+  // "widget" or "landmark" are for the spec's own class
+  // hierarchy and must not be used by authors, so they flag
+  // too. The valid list is the concrete WAI-ARIA 1.2 roles,
+  // the 1.3 additions already in use (comment, mark,
+  // suggestion), the graphics roles, and the Digital
+  // Publishing doc-* roles. A role list may name fallbacks
+  // (role="switch checkbox"); every token must be valid.
+  // A close match within two edits is suggested, since a
+  // typo is the usual cause. Hidden and aria-hidden
+  // elements are skipped, as in the other checks. One
+  // finding per element, naming every unknown role on it.
+  const validRoles = new Set([
+    'alert', 'alertdialog', 'application', 'article',
+    'banner', 'button', 'cell', 'checkbox', 'code',
+    'columnheader', 'combobox', 'comment', 'complementary',
+    'contentinfo', 'definition', 'deletion', 'dialog',
+    'directory', 'document', 'emphasis', 'feed', 'figure',
+    'form', 'generic', 'graphics-document',
+    'graphics-object', 'graphics-symbol', 'grid',
+    'gridcell', 'group', 'heading', 'img', 'insertion',
+    'link', 'list', 'listbox', 'listitem', 'log', 'main',
+    'mark', 'marquee', 'math', 'menu', 'menubar',
+    'menuitem', 'menuitemcheckbox', 'menuitemradio',
+    'navigation', 'none', 'note', 'option', 'paragraph',
+    'presentation', 'progressbar', 'radio', 'radiogroup',
+    'region', 'row', 'rowgroup', 'rowheader', 'scrollbar',
+    'search', 'searchbox', 'separator', 'slider',
+    'spinbutton', 'status', 'strong', 'subscript',
+    'suggestion', 'superscript', 'switch', 'tab', 'table',
+    'tablist', 'tabpanel', 'term', 'textbox', 'time',
+    'timer', 'toolbar', 'tooltip', 'tree', 'treegrid',
+    'treeitem',
+    'doc-abstract', 'doc-acknowledgments', 'doc-afterword',
+    'doc-appendix', 'doc-backlink', 'doc-biblioentry',
+    'doc-bibliography', 'doc-biblioref', 'doc-chapter',
+    'doc-colophon', 'doc-conclusion', 'doc-cover',
+    'doc-credit', 'doc-credits', 'doc-dedication',
+    'doc-endnote', 'doc-endnotes', 'doc-epigraph',
+    'doc-epilogue', 'doc-errata', 'doc-example',
+    'doc-footnote', 'doc-foreword', 'doc-glossary',
+    'doc-glossref', 'doc-index', 'doc-introduction',
+    'doc-noteref', 'doc-notice', 'doc-pagebreak',
+    'doc-pagefooter', 'doc-pageheader', 'doc-pagelist',
+    'doc-part', 'doc-preface', 'doc-prologue',
+    'doc-pullquote', 'doc-qna', 'doc-subtitle', 'doc-tip',
+    'doc-toc']);
+  const abstractRoles = new Set(['command', 'composite',
+    'input', 'landmark', 'range', 'roletype', 'section',
+    'sectionhead', 'select', 'structure', 'widget',
+    'window']);
+  document.querySelectorAll('[role]').forEach(el => {
+    const tokens = (el.getAttribute('role') || '')
+      .trim().toLowerCase().split(/\\s+/).filter(Boolean);
+    const unknown = tokens.filter(t => !validRoles.has(t));
+    if (!unknown.length) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (el.getClientRects().length === 0) return;
+    const tag = el.tagName.toLowerCase();
+    const named = unknown.map(name => {
+      if (abstractRoles.has(name)) {
+        return name + ' (an abstract role, not for authors)';
+      }
+      let best = null;
+      let bestDistance = 3;
+      validRoles.forEach(valid => {
+        const distance = editDistance(name, valid);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = valid;
+        }
+      });
+      return name + (best ? ' (did you mean ' + best + '?)'
+        : '');
+    });
+    findings.push({type: 'aria-roles', severity: 'major',
+      detail: '<' + tag + '> uses unknown ARIA role' +
+        (unknown.length > 1 ? 's ' : ' ') + named.join(', ') +
+        ', which browsers ignore, so the element keeps its ' +
+        'native semantics and is not announced as intended; ' +
+        'use a real WAI-ARIA role, or remove the attribute ' +
+        'and use the native element instead',
       element: tag, px: 0});
   });
   return findings;

@@ -2472,3 +2472,79 @@ def test_valid_or_hidden_aria_attributes_not_flagged(
         '<span style="display:none">'
         '<span aria-lable="Gone">Gone</span></span>'
         '</main>') == []
+
+
+def aria_valid_attr_value_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>ARIA page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+a,button{{display:inline-block;min-width:44px;min-height:44px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-valid-attr-value"]
+
+
+def test_invalid_aria_attribute_values_are_flagged(browser,
+                                                   tmp_path):
+    # A boolean written as yes, a token outside its list, a
+    # non-integer level and two bad values sharing one
+    # finding; an invalid aria-hidden hides nothing, so it
+    # is caught too.
+    found = aria_valid_attr_value_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<button aria-expanded="yes">Menu</button>'
+        '<a href="/home" aria-current="active">Home</a>'
+        '<h2 aria-level="two">Section</h2>'
+        '<div role="checkbox" aria-checked="checked" '
+        'aria-required="1">Agree</div>'
+        '<span aria-hidden="yes">Icon</span>'
+        '</main>')
+    assert len(found) == 5
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "button"
+    assert 'aria-expanded="yes"' in found[0]["detail"]
+    assert "expected true, false, undefined" in found[0]["detail"]
+    assert 'aria-current="active"' in found[1]["detail"]
+    assert "page, step, location" in found[1]["detail"]
+    assert 'aria-level="two"' in found[2]["detail"]
+    assert "whole number of 1 or more" in found[2]["detail"]
+    assert 'aria-checked="checked"' in found[3]["detail"]
+    assert 'aria-required="1"' in found[3]["detail"]
+    assert 'aria-hidden="yes"' in found[4]["detail"]
+
+
+def test_valid_or_hidden_aria_values_not_flagged(browser,
+                                                 tmp_path):
+    # Real values for every type pass, including mixed,
+    # undefined, token lists, -1 counts and a decimal value;
+    # free text and ID references are not value-checked,
+    # and bad values on hidden or aria-hidden elements are
+    # skipped like other checks.
+    assert aria_valid_attr_value_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<button aria-expanded="false" aria-haspopup="menu">'
+        'Menu</button>'
+        '<a href="/home" aria-current="page">Home</a>'
+        '<div role="checkbox" aria-checked="mixed" '
+        'aria-required="true">Agree</div>'
+        '<div role="slider" aria-valuenow="2.5" '
+        'aria-valuemin="0" aria-valuemax="10" '
+        'aria-label="Volume"></div>'
+        '<div aria-live="polite" aria-relevant="additions text" '
+        'aria-atomic="true">Updates</div>'
+        '<div role="row" aria-rowindex="2" '
+        'aria-rowcount="-1" aria-selected="undefined"></div>'
+        '<span id="hint">Hint</span>'
+        '<button aria-describedby="hint later">Save</button>'
+        '<button aria-expanded="yes" hidden>Old</button>'
+        '<span aria-hidden="true">'
+        '<span aria-expanded="yes">Icon</span></span>'
+        '</main>') == []

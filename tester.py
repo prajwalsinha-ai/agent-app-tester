@@ -2430,6 +2430,95 @@ CHECK_JS = """() => {
         'that supplies the state itself',
       element: tag, px: 0});
   });
+  // Aria required parent: some roles only mean anything
+  // inside a particular container, so a role="tab" with no
+  // tablist around it, an option outside a listbox or a
+  // menuitem outside a menu is announced with no set size,
+  // position or way to move between its peers (the axe
+  // aria-required-parent rule, WCAG 1.3.1). Only explicit
+  // roles are checked: a plain <li> outside a list is the
+  // listitem check's job, and a plain <td> outside a row is
+  // left to the browser's table fix-up. A parent counts by
+  // explicit role or by native element (ul/ol/menu as list,
+  // select as listbox, optgroup and fieldset as group,
+  // table, thead/tbody/tfoot as rowgroup, tr as row),
+  // unless an explicit role on that ancestor overrides its
+  // native semantics. A group ancestor counts for the item
+  // roles axe allows in one. An element named in a suitable
+  // container's aria-owns counts as owned by it even when
+  // it lives elsewhere in the DOM. Hidden and aria-hidden
+  // elements are skipped, as in the other checks. One
+  // finding per orphaned element.
+  const requiredParents = {
+    'listitem': ['list', 'group'],
+    'option': ['listbox', 'group'],
+    'tab': ['tablist'],
+    'menuitem': ['menu', 'menubar', 'group'],
+    'menuitemcheckbox': ['menu', 'menubar', 'group'],
+    'menuitemradio': ['menu', 'menubar', 'group'],
+    'treeitem': ['tree', 'group'],
+    'row': ['grid', 'table', 'treegrid', 'rowgroup'],
+    'rowgroup': ['grid', 'table', 'treegrid'],
+    'cell': ['row'],
+    'gridcell': ['row'],
+    'columnheader': ['row'],
+    'rowheader': ['row']};
+  const nativeParentRoles = {
+    'ul': 'list', 'ol': 'list', 'menu': 'list',
+    'select': 'listbox', 'optgroup': 'group',
+    'fieldset': 'group', 'table': 'table',
+    'thead': 'rowgroup', 'tbody': 'rowgroup',
+    'tfoot': 'rowgroup', 'tr': 'row'};
+  const effectiveRoles = el => {
+    const explicit = (el.getAttribute('role') || '')
+      .trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (explicit.length) return explicit;
+    const native = nativeParentRoles[el.tagName.toLowerCase()];
+    return native ? [native] : [];
+  };
+  document.querySelectorAll('[role]').forEach(el => {
+    const tokens = (el.getAttribute('role') || '')
+      .trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const role = tokens.find(t => requiredParents[t]);
+    if (!role) return;
+    const wanted = requiredParents[role];
+    let owned = false;
+    for (let node = el.parentElement; node && !owned;
+         node = node.parentElement) {
+      if (effectiveRoles(node).some(r => wanted.includes(r))) {
+        owned = true;
+      }
+    }
+    if (!owned && el.id) {
+      document.querySelectorAll('[aria-owns]').forEach(owner => {
+        if (owned || owner === el) return;
+        const ids = (owner.getAttribute('aria-owns') || '')
+          .trim().split(/\s+/);
+        if (ids.includes(el.id) &&
+            effectiveRoles(owner).some(r => wanted.includes(r))) {
+          owned = true;
+        }
+      });
+    }
+    if (owned) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (el.getClientRects().length === 0) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'aria-required-parent',
+      severity: 'major',
+      detail: '<' + tag + '> has role="' + role + '" but ' +
+        'is not inside a ' + wanted.join(' or ') + ', which ' +
+        'that role requires, so assistive technology cannot ' +
+        'announce its position in the set or move between ' +
+        'its peers; wrap the items in a ' + wanted[0] +
+        ' container, point one at it with aria-owns, or ' +
+        'drop the role if it is not part of such a widget',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

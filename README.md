@@ -614,6 +614,26 @@ suggestion. Hidden and `aria-hidden` elements are skipped, as
 in the other checks. One finding per element, naming every
 unknown attribute on it.
 
+The aria-valid-attr-value check flags a correctly named
+`aria-*` attribute whose value is not one its type accepts,
+the axe `aria-valid-attr-value` rule (WCAG 4.1.2).
+`aria-expanded="yes"`, `aria-current="active"` or
+`aria-level="two"` looks right in the code, but assistive
+technology ignores the value, so the state it was meant to
+announce never reaches the user. Booleans, booleans that
+also accept `undefined`, tristates (`true`, `false`,
+`mixed`), single tokens such as `aria-live`, token lists
+such as `aria-relevant`, integers and numbers are each
+checked against their WAI-ARIA value type; values are
+matched case-insensitively, as browsers do. Free-text
+attributes and ID references such as `aria-labelledby` are
+not value-checked, because a referenced element may be
+rendered after the scan. Hidden and `aria-hidden` elements
+are skipped, though an invalid `aria-hidden` value itself
+is caught, since it hides nothing. One finding per element,
+naming every bad attribute, the value found and what was
+expected.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

@@ -649,6 +649,23 @@ A close match is suggested when one exists, since a typo is the
 usual cause. Hidden and `aria-hidden` elements are skipped. One
 finding per element, naming every unknown role on it.
 
+The aria-required-attr check flags a widget role missing the
+state or value WAI-ARIA requires for it, the axe
+`aria-required-attr` rule (WCAG 4.1.2): `checkbox`, `radio`,
+`switch`, `menuitemcheckbox` and `menuitemradio` need
+`aria-checked`; `slider`, `scrollbar` and a focusable
+`separator` need `aria-valuenow`; `scrollbar` also needs
+`aria-controls`; `combobox` needs `aria-expanded`, plus
+`aria-controls` while it is expanded; `heading` needs
+`aria-level`. Without that attribute assistive technology
+announces a control with no state or value. A native element
+that supplies the state itself passes without it (a real
+checkbox, radio or range input, an `h1`-`h6`, a `select`, an
+input with a datalist), as does a slider with a meaningful
+`aria-valuetext`. An empty value counts as missing. Hidden
+and `aria-hidden` elements are skipped. One finding per
+element, naming every missing attribute.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

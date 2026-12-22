@@ -2694,3 +2694,76 @@ def test_complete_or_native_widget_roles_not_flagged(
         '<span aria-hidden="true">'
         '<span role="switch">Icon</span></span>'
         '</main>') == []
+
+
+def aria_required_parent_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>ARIA page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+a,button{{display:inline-block;min-width:44px;min-height:44px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-required-parent"]
+
+
+def test_item_roles_without_required_parent_are_flagged(
+        browser, tmp_path):
+    # Each orphaned item role flags once, naming the parent
+    # it needs; a wrapper with the wrong role, or a native
+    # list whose role overrides its list semantics, does
+    # not count as the required parent.
+    found = aria_required_parent_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="tab">Overview</div>'
+        '<div role="option" aria-selected="false">Red</div>'
+        '<div role="menuitem">Rename</div>'
+        '<div role="treeitem">Documents</div>'
+        '<div role="row"><span>Cells</span></div>'
+        '<div role="cell">42</div>'
+        '<ul role="navigation">'
+        '<li role="listitem">Home</li></ul>'
+        '</main>')
+    assert len(found) == 7
+    assert all(f["severity"] == "major" for f in found)
+    assert 'role="tab"' in found[0]["detail"]
+    assert "tablist" in found[0]["detail"]
+    assert "listbox" in found[1]["detail"]
+    assert "menu" in found[2]["detail"]
+    assert "tree" in found[3]["detail"]
+    assert "grid" in found[4]["detail"]
+    assert "row" in found[5]["detail"]
+    assert "list" in found[6]["detail"]
+
+
+def test_item_roles_with_required_parent_not_flagged(
+        browser, tmp_path):
+    # Explicit containers, native parents, a group wrapper,
+    # aria-owns from elsewhere in the DOM, and hidden or
+    # aria-hidden orphans all pass.
+    assert aria_required_parent_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="tablist" aria-label="Sections">'
+        '<button role="tab" aria-selected="true">One</button>'
+        '</div>'
+        '<ul><li role="listitem">Native list</li></ul>'
+        '<div role="listbox" aria-label="Colours">'
+        '<div role="group" aria-label="Warm">'
+        '<div role="option" aria-selected="false">Red</div>'
+        '</div></div>'
+        '<table><tbody><tr><td role="cell">42</td></tr>'
+        '</tbody></table>'
+        '<div role="menu" aria-owns="owned-item" '
+        'aria-label="Actions"></div>'
+        '<div id="owned-item" role="menuitem">Rename</div>'
+        '<div role="tab" hidden>Old</div>'
+        '<span aria-hidden="true">'
+        '<span role="option">Icon</span></span>'
+        '</main>') == []

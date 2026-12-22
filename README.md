@@ -634,6 +634,21 @@ is caught, since it hides nothing. One finding per element,
 naming every bad attribute, the value found and what was
 expected.
 
+The aria-roles check flags a `role` value that is not a real
+WAI-ARIA role, the axe `aria-roles` rule (WCAG 4.1.2). Browsers
+silently ignore an unknown role, so `role="buton"` or an invented
+`role="carousel"` looks right in the code while the element keeps
+its native, often generic, semantics and is never announced as
+intended. Abstract roles such as `widget` and `landmark`, which
+exist for the spec's own class hierarchy, flag too. The valid list
+covers the concrete WAI-ARIA 1.2 roles, the 1.3 additions already
+in use (`comment`, `mark`, `suggestion`), the graphics roles, and
+the Digital Publishing `doc-*` roles; a fallback list such as
+`role="switch checkbox"` passes only when every token is valid.
+A close match is suggested when one exists, since a typo is the
+usual cause. Hidden and `aria-hidden` elements are skipped. One
+finding per element, naming every unknown role on it.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

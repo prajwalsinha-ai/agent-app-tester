@@ -666,6 +666,28 @@ input with a datalist), as does a slider with a meaningful
 and `aria-hidden` elements are skipped. One finding per
 element, naming every missing attribute.
 
+The aria-required-parent check flags an item role with no
+container that role requires, the axe
+`aria-required-parent` rule (WCAG 1.3.1): `listitem` needs
+a `list`, `option` a `listbox`, `tab` a `tablist`,
+`menuitem` and its checkbox/radio variants a `menu` or
+`menubar`, `treeitem` a `tree`, `row` and `rowgroup` a
+`grid`, `table` or `treegrid`, and `cell`, `gridcell`,
+`columnheader` and `rowheader` a `row`, with a `group`
+wrapper counting where axe allows one. Without that
+parent assistive technology cannot announce the item's
+position in its set or move between its peers, so a tab
+strip built from bare `role="tab"` divs reads as loose
+buttons. Only explicit roles are checked: a plain `<li>`
+outside a list is the listitem check's job. A native
+parent counts (a `ul` is a list, a `select` a listbox, a
+`tr` a row) unless an explicit role on it overrides its
+native semantics, and an item named in a suitable
+container's `aria-owns` counts as owned by it even when
+it lives elsewhere in the DOM. Hidden and `aria-hidden`
+elements are skipped. One finding per orphaned element,
+naming the parent it needs.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

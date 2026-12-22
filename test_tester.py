@@ -2610,3 +2610,87 @@ def test_valid_or_hidden_aria_roles_not_flagged(browser,
         '<span style="display:none">'
         '<span role="buton">Gone</span></span>'
         '</main>') == []
+
+
+def aria_required_attr_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>ARIA page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+a,button{{display:inline-block;min-width:44px;min-height:44px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-required-attr"]
+
+
+def test_widget_roles_missing_required_attrs_are_flagged(
+        browser, tmp_path):
+    # Each widget role without its required state flags once,
+    # naming the missing attribute; a scrollbar names both,
+    # and an expanded combobox also needs aria-controls.
+    found = aria_required_attr_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="checkbox">Wi-Fi</div>'
+        '<div role="switch">Dark mode</div>'
+        '<div role="slider" aria-label="Volume"></div>'
+        '<div role="combobox" aria-label="City"></div>'
+        '<div role="combobox" aria-expanded="true" '
+        'aria-label="Town"></div>'
+        '<div role="heading">Section</div>'
+        '<div role="scrollbar" aria-label="Feed"></div>'
+        '<div role="separator" tabindex="0" '
+        'aria-label="Split"></div>'
+        '</main>')
+    assert len(found) == 8
+    assert all(f["severity"] == "major" for f in found)
+    assert 'role="checkbox"' in found[0]["detail"]
+    assert "aria-checked" in found[0]["detail"]
+    assert "aria-checked" in found[1]["detail"]
+    assert "aria-valuenow" in found[2]["detail"]
+    assert "aria-expanded" in found[3]["detail"]
+    assert "aria-controls" in found[4]["detail"]
+    assert "aria-expanded" not in found[4]["detail"]
+    assert "aria-level" in found[5]["detail"]
+    assert "aria-controls" in found[6]["detail"]
+    assert "aria-valuenow" in found[6]["detail"]
+    assert "aria-valuenow" in found[7]["detail"]
+
+
+def test_complete_or_native_widget_roles_not_flagged(
+        browser, tmp_path):
+    # Supplied state passes, native elements that carry the
+    # state themselves pass, a slider with aria-valuetext
+    # passes, a closed combobox needs no aria-controls, a
+    # non-focusable separator needs no value, and hidden or
+    # aria-hidden widgets are skipped like other checks.
+    assert aria_required_attr_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="checkbox" aria-checked="true">Wi-Fi</div>'
+        '<input type="checkbox" role="checkbox" '
+        'aria-label="Native">'
+        '<input type="checkbox" role="switch" '
+        'aria-label="Native switch">'
+        '<input type="range" role="slider" '
+        'aria-label="Native slider">'
+        '<div role="slider" aria-valuetext="Medium" '
+        'aria-label="Volume"></div>'
+        '<div role="combobox" aria-expanded="false" '
+        'aria-label="City"></div>'
+        '<div role="combobox" aria-expanded="true" '
+        'aria-controls="towns" aria-label="Town"></div>'
+        '<ul id="towns" role="listbox" aria-label="Towns">'
+        '<li role="option" aria-selected="false">A</li></ul>'
+        '<h2 role="heading">Section</h2>'
+        '<div role="heading" aria-level="3">Sub</div>'
+        '<div role="separator"></div>'
+        '<div role="checkbox" hidden>Old</div>'
+        '<span aria-hidden="true">'
+        '<span role="switch">Icon</span></span>'
+        '</main>') == []

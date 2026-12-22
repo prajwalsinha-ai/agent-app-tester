@@ -2548,3 +2548,65 @@ def test_valid_or_hidden_aria_values_not_flagged(browser,
         '<span aria-hidden="true">'
         '<span aria-expanded="yes">Icon</span></span>'
         '</main>') == []
+
+
+def aria_roles_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>ARIA page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+a,button{{display:inline-block;min-width:44px;min-height:44px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-roles"]
+
+
+def test_unknown_aria_roles_are_flagged(browser, tmp_path):
+    # A misspelling gets a close-match suggestion, an
+    # invented role gets none, an abstract role is named as
+    # such, and a bad fallback token flags even beside a
+    # valid one.
+    found = aria_roles_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<span role="buton">Save</span>'
+        '<div role="carousel">Panel</div>'
+        '<div role="landmark">Region</div>'
+        '<span role="switch togle">Wi-Fi</span>'
+        '</main>')
+    assert len(found) == 4
+    assert found[0]["severity"] == "major"
+    assert found[0]["element"] == "span"
+    assert "buton" in found[0]["detail"]
+    assert "did you mean button?" in found[0]["detail"]
+    assert "carousel" in found[1]["detail"]
+    assert "did you mean" not in found[1]["detail"]
+    assert "landmark" in found[2]["detail"]
+    assert "abstract role" in found[2]["detail"]
+    assert "togle" in found[3]["detail"]
+    assert "did you mean toggle?" not in found[3]["detail"]
+
+
+def test_valid_or_hidden_aria_roles_not_flagged(browser,
+                                                tmp_path):
+    # Real roles pass, including a fallback list, 1.3 and
+    # doc-* roles; a bad role on a hidden or aria-hidden
+    # element is skipped like other checks.
+    assert aria_roles_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<span role="button">Save</span>'
+        '<span role="switch checkbox">Wi-Fi</span>'
+        '<span role="mark">Highlighted</span>'
+        '<section role="doc-chapter">Chapter</section>'
+        '<span role="buton" hidden>Old</span>'
+        '<span aria-hidden="true">'
+        '<span role="buton">Icon</span></span>'
+        '<span style="display:none">'
+        '<span role="buton">Gone</span></span>'
+        '</main>') == []

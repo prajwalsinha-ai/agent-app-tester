@@ -2848,3 +2848,75 @@ def test_containers_with_required_children_not_flagged(
         '<span aria-hidden="true">'
         '<span role="menu"><button>Icon</button></span></span>'
         '</main>') == []
+
+
+def aria_allowed_attr_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>ARIA page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+a,button{{display:inline-block;min-width:44px;min-height:44px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-allowed-attr"]
+
+
+def test_state_attrs_on_wrong_roles_are_flagged(
+        browser, tmp_path):
+    # A state attribute copied onto a role that does not
+    # support it flags once per attribute, whether the
+    # role is explicit or the native element's implicit
+    # one, and a bare div has no role that supports one.
+    found = aria_allowed_attr_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<button aria-checked="true">Bold</button>'
+        '<a href="/next" aria-selected="true">Next</a>'
+        '<div role="link" aria-pressed="true">Go</div>'
+        '<label><input type="checkbox" aria-valuenow="3">'
+        ' Agree</label>'
+        '<p aria-level="2">Not a heading</p>'
+        '<div aria-modal="true">Not a dialog</div>'
+        '</main>')
+    assert len(found) == 6
+    assert all(f["severity"] == "major" for f in found)
+    assert "aria-checked" in found[0]["detail"]
+    assert "button" in found[0]["detail"]
+    assert "aria-selected" in found[1]["detail"]
+    assert "aria-pressed" in found[2]["detail"]
+    assert "aria-valuenow" in found[3]["detail"]
+    assert "aria-level" in found[4]["detail"]
+    assert "aria-modal" in found[5]["detail"]
+
+
+def test_state_attrs_on_right_roles_not_flagged(
+        browser, tmp_path):
+    # The same attributes on roles that support them,
+    # explicit or implicit, pass, as do global attributes
+    # and hidden or aria-hidden elements.
+    assert aria_allowed_attr_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<button aria-pressed="true">Bold</button>'
+        '<div role="switch" aria-checked="true" '
+        'aria-label="Wi-Fi"></div>'
+        '<label><input type="checkbox" aria-checked="true">'
+        ' Agree</label>'
+        '<div role="tablist" aria-label="Sections">'
+        '<button role="tab" aria-selected="true">One</button>'
+        '</div>'
+        '<div role="slider" aria-valuenow="3" '
+        'aria-valuemin="0" aria-valuemax="10" '
+        'aria-label="Volume"></div>'
+        '<h2 aria-level="2">Section</h2>'
+        '<div role="dialog" aria-modal="true" '
+        'aria-label="Settings"></div>'
+        '<button aria-checked="true" hidden>Old</button>'
+        '<span aria-hidden="true">'
+        '<button aria-checked="true">Icon</button></span>'
+        '</main>') == []

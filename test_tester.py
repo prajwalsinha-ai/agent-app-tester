@@ -2987,3 +2987,60 @@ def test_naming_attrs_on_nameable_roles_not_flagged(
         '<span aria-hidden="true">'
         '<span aria-label="Icon">x</span></span>'
         '</main>') == []
+
+
+def label_in_name_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Label in name page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+a,button{{display:inline-block;min-width:44px;min-height:44px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "label-content-name-mismatch"]
+
+
+def test_visible_text_missing_from_name_is_flagged(
+        browser, tmp_path):
+    # An aria-label or aria-labelledby that replaces the
+    # visible words breaks speech-input activation.
+    found = label_in_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<button aria-label="Pricing details">Read more</button>'
+        '<a href="/buy" aria-label="Checkout">Buy now</a>'
+        '<span id="other">Account settings</span>'
+        '<button aria-labelledby="other">Profile</button>'
+        '<div role="tab" tabindex="0" '
+        'aria-label="Second panel">Reviews</div>'
+        '</main>')
+    assert len(found) == 4
+    assert all(f["severity"] == "major" for f in found)
+    assert "Read more" in found[0]["detail"]
+    assert "Pricing details" in found[0]["detail"]
+    assert "Buy now" in found[1]["detail"]
+
+
+def test_visible_text_inside_name_not_flagged(
+        browser, tmp_path):
+    # Visible words inside the name (extra context after
+    # them, case and punctuation aside), no aria naming at
+    # all, icon-only controls, and hidden controls pass.
+    assert label_in_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<button aria-label="Read more about pricing">'
+        'Read more</button>'
+        '<a href="/buy" aria-label="buy NOW!">Buy now</a>'
+        '<button>Save</button>'
+        '<button aria-label="Close">x</button>'
+        '<button aria-label="Dismiss"></button>'
+        '<button aria-label="Old" hidden>Archive</button>'
+        '<span aria-hidden="true">'
+        '<button aria-label="Gone">Delete</button></span>'
+        '</main>') == []

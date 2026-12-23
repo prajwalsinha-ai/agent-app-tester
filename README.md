@@ -763,6 +763,23 @@ Hidden and `aria-hidden` elements are skipped. One
 finding per prohibited attribute, naming the role that
 forbids it.
 
+The label-content-name-mismatch check flags a control named
+from its content (a button, link, tab, menu item or similar
+widget) whose `aria-label` or `aria-labelledby` replaces the
+visible text with different words, the axe
+`label-content-name-mismatch` rule (WCAG 2.5.3 Label in
+Name). A speech-input user activates a control by saying the
+words on screen, so a button showing "Read more" but named
+"Pricing details" cannot be reached by voice. The accessible
+name may add context, but the visible words must appear in
+it, in order, as whole words, ignoring case and punctuation:
+`aria-label="Read more about pricing"` passes. Start the
+label with the visible text, remove it so the text names the
+control, or move the extra context to `aria-describedby`.
+Icon-only controls, a single letter such as "x" for close,
+controls with no aria naming attribute, and hidden or
+`aria-hidden` controls pass.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

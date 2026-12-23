@@ -2767,3 +2767,84 @@ def test_item_roles_with_required_parent_not_flagged(
         '<span aria-hidden="true">'
         '<span role="option">Icon</span></span>'
         '</main>') == []
+
+
+def aria_required_children_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>ARIA page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+a,button{{display:inline-block;min-width:44px;min-height:44px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-required-children"]
+
+
+def test_containers_without_required_children_are_flagged(
+        browser, tmp_path):
+    # Each container role with content but none of the
+    # child roles it requires flags once, naming the child
+    # it needs; a native child whose explicit role
+    # overrides it does not count.
+    found = aria_required_children_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="tablist" aria-label="Sections">'
+        '<button>Overview</button></div>'
+        '<div role="menu" aria-label="Actions">'
+        '<button>Rename</button></div>'
+        '<div role="listbox" aria-label="Colours">'
+        '<div>Red</div></div>'
+        '<div role="grid" aria-label="Scores">'
+        '<div>42</div></div>'
+        '<div role="list"><li role="button">Home</li></div>'
+        '<div role="radiogroup" aria-label="Size">'
+        '<label><input type="checkbox"> Large</label></div>'
+        '</main>')
+    assert len(found) == 6
+    assert all(f["severity"] == "major" for f in found)
+    assert 'role="tablist"' in found[0]["detail"]
+    assert "tab" in found[0]["detail"]
+    assert "menuitem" in found[1]["detail"]
+    assert "option" in found[2]["detail"]
+    assert "row" in found[3]["detail"]
+    assert "listitem" in found[4]["detail"]
+    assert "radio" in found[5]["detail"]
+
+
+def test_containers_with_required_children_not_flagged(
+        browser, tmp_path):
+    # Explicit child roles, native children, a group
+    # wrapper, aria-owns from elsewhere in the DOM, an
+    # empty container that may be filled later, and hidden
+    # or aria-hidden containers all pass.
+    assert aria_required_children_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="tablist" aria-label="Sections">'
+        '<button role="tab" aria-selected="true">One</button>'
+        '</div>'
+        '<div role="list"><li>Native item</li></div>'
+        '<div role="listbox" aria-label="Colours">'
+        '<div role="group" aria-label="Warm">'
+        '<div role="option" aria-selected="false">Red</div>'
+        '</div></div>'
+        '<div role="grid" aria-label="Scores">'
+        '<table><tbody><tr><td>42</td></tr></tbody></table>'
+        '</div>'
+        '<div role="radiogroup" aria-label="Size">'
+        '<label><input type="radio" name="size"> Large</label>'
+        '</div>'
+        '<div role="menu" aria-owns="owned-item" '
+        'aria-label="Actions"></div>'
+        '<div id="owned-item" role="menuitem">Rename</div>'
+        '<div role="tree" aria-label="Files"></div>'
+        '<div role="tablist" hidden><button>Old</button></div>'
+        '<span aria-hidden="true">'
+        '<span role="menu"><button>Icon</button></span></span>'
+        '</main>') == []

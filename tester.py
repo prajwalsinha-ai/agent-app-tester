@@ -32,8 +32,10 @@ are not valid WAI-ARIA roles, widget roles missing
 the state or property WAI-ARIA requires for them, item
 roles outside the container they require, container
 roles holding none of the child roles they require, and
-ARIA state attributes on roles that do not support them, and
-naming attributes on roles that prohibit being named.
+ARIA state attributes on roles that do not support them,
+naming attributes on roles that prohibit being named, and
+controls whose accessible name does not contain their
+visible text.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -2783,6 +2785,78 @@ CHECK_JS = """() => {
           ' and put the words in the page text',
         element: tag, px: 0});
     });
+  });
+  // Label in name: a control named from its content (button,
+  // link, tab, menu item and similar widgets) whose
+  // aria-label or aria-labelledby replaces the visible text
+  // with different words (the axe
+  // label-content-name-mismatch rule, WCAG 2.5.3 Label in
+  // Name) cannot be activated by speech input: the user says
+  // the words on screen, "Read more", and nothing matches a
+  // control named "Pricing details". The accessible name may
+  // add context, but the visible words must appear in it, in
+  // order, as whole words; case and punctuation are ignored.
+  // No aria naming attribute means the visible text is the
+  // name, so it passes, as do icon-only controls with no
+  // visible words. Hidden and aria-hidden controls are
+  // skipped. One finding per mismatched control.
+  const nameWords = s => (s || '').normalize('NFKC')
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim().split(' ').filter(Boolean);
+  document.querySelectorAll(
+      'button, a[href], input[type="button"], ' +
+      'input[type="submit"], input[type="reset"], summary, ' +
+      '[role="button"], [role="link"], [role="checkbox"], ' +
+      '[role="radio"], [role="switch"], [role="tab"], ' +
+      '[role="menuitem"], [role="menuitemcheckbox"], ' +
+      '[role="menuitemradio"], [role="option"], ' +
+      '[role="treeitem"], [role="gridcell"]').forEach(el => {
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (el.getClientRects().length === 0) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean)
+      .map(id => document.getElementById(id))
+      .filter(Boolean)
+      .map(ref => ref.textContent || '').join(' ').trim();
+    const accName = labelledby ||
+      (el.getAttribute('aria-label') || '').trim();
+    if (!accName) return;
+    const visible = el.tagName === 'INPUT' ?
+      (el.value || '') : (el.innerText || '');
+    const visibleWords = nameWords(visible);
+    if (!visibleWords.length) return;
+    // A single letter or symbol ("x" for close) is not a
+    // spoken label, so it needs no match in the name.
+    if (visibleWords.length === 1 &&
+        visibleWords[0].length === 1) return;
+    const nameWordList = nameWords(accName);
+    let contained = false;
+    for (let i = 0;
+        i + visibleWords.length <= nameWordList.length; i++) {
+      if (visibleWords.every(
+          (w, j) => nameWordList[i + j] === w)) {
+        contained = true;
+        break;
+      }
+    }
+    if (contained) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'label-content-name-mismatch',
+      severity: 'major',
+      detail: '<' + tag + '> shows "' +
+        visible.trim().replace(/\s+/g, ' ').slice(0, 40) +
+        '" but its accessible name is "' +
+        accName.replace(/\s+/g, ' ').slice(0, 60) +
+        '", which does not contain the visible text, so a ' +
+        'speech-input user saying the words on screen cannot ' +
+        'activate it; start the aria-label with the visible ' +
+        'text, remove it so the text names the control, or ' +
+        'move the extra context to aria-describedby',
+      element: tag, px: 0});
   });
   return findings;
 }"""

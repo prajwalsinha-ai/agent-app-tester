@@ -712,6 +712,37 @@ it may be filled later; hidden and `aria-hidden`
 containers are skipped too. One finding per container,
 naming the child role it needs.
 
+The aria-allowed-attr check flags a state attribute on a
+role that does not support it, the axe `aria-allowed-attr`
+rule (WCAG 4.1.2): `aria-checked` belongs on `checkbox`,
+`radio`, `switch` and the menuitem checkbox/radio roles,
+`aria-selected` on `option`, `tab`, `row` and grid cells,
+`aria-pressed` on `button`, the `aria-value*` attributes
+on `slider`, `spinbutton`, `progressbar`, `meter`,
+`scrollbar` and `separator`, `aria-level` on `heading`,
+`listitem`, `row` and `treeitem`, `aria-posinset` and
+`aria-setsize` on item roles, `aria-sort` on column and
+row headers, `aria-multiselectable` on `grid`, `listbox`,
+`tablist`, `tree` and `treegrid`, `aria-modal` on
+`dialog` and `alertdialog`, `aria-autocomplete` on
+`combobox`, `textbox` and `searchbox`, `aria-multiline`
+on `textbox`, and `aria-activedescendant` on composite
+widgets. Put one anywhere else, such as `aria-checked` on
+a plain button or `aria-selected` on a link, and
+assistive technology may drop the state it was meant to
+announce, so the control looks right on screen but is
+announced wrong. The role judged is the explicit `role`
+when present, else the native element's implicit role (a
+`button`, a link, a checkbox input, a heading); an
+element with neither, such as a bare `div`, has no role
+that supports a state attribute. Global attributes such
+as `aria-label` and `aria-hidden` are allowed almost
+everywhere and are not checked, and neither are broadly
+supported ones such as `aria-expanded`, to avoid false
+positives. Hidden and `aria-hidden` elements are
+skipped. One finding per unsupported attribute, naming
+the roles it belongs on.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

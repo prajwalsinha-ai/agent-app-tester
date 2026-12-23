@@ -688,6 +688,30 @@ it lives elsewhere in the DOM. Hidden and `aria-hidden`
 elements are skipped. One finding per orphaned element,
 naming the parent it needs.
 
+The aria-required-children check is the mirror image: it
+flags a container role holding none of the child roles it
+requires, the axe `aria-required-children` rule (WCAG
+1.3.1): `list` needs a `listitem`, `listbox` an `option`,
+`menu` and `menubar` a `menuitem` or its checkbox/radio
+variants, `tablist` a `tab`, `tree` a `treeitem`, `grid`,
+`table`, `treegrid` and `rowgroup` a `row`, `row` a
+`cell`, `gridcell`, `columnheader` or `rowheader`, `feed`
+an `article`, and `radiogroup` a `radio`. Without those
+children assistive technology announces a widget with no
+items in it, so a tab strip of plain buttons inside
+`role="tablist"` reads as an empty tab list. Only explicit
+container roles are checked: a plain `<ul>` with no `<li>`
+is the list check's job. A child counts by explicit role
+or by native element (an `li`, `option`, `tr`, `td`/`th`,
+`article` or radio input) unless an explicit role on it
+overrides its native semantics, descendants at any depth
+count so a `group` or `rowgroup` wrapper passes, and
+elements named in the container's `aria-owns` count with
+their descendants. An empty container is skipped, since
+it may be filled later; hidden and `aria-hidden`
+containers are skipped too. One finding per container,
+naming the child role it needs.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

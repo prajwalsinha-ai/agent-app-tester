@@ -32,7 +32,8 @@ are not valid WAI-ARIA roles, widget roles missing
 the state or property WAI-ARIA requires for them, item
 roles outside the container they require, container
 roles holding none of the child roles they require, and
-ARIA state attributes on roles that do not support them.
+ARIA state attributes on roles that do not support them, and
+naming attributes on roles that prohibit being named.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -2720,6 +2721,66 @@ CHECK_JS = """() => {
           'toggle button takes aria-pressed, not ' +
           'aria-checked), give the element the role it ' +
           'really has, or remove ' + name,
+        element: tag, px: 0});
+    });
+  });
+  // Aria prohibited attr: some roles cannot be named at
+  // all, so aria-label or aria-labelledby on them is
+  // dropped and the name never reaches assistive
+  // technology (the axe aria-prohibited-attr rule, WCAG
+  // 4.1.2). The usual case is a label on a plain div or
+  // span (implicit generic role) or on a paragraph, strong,
+  // emphasis, code, deletion, insertion, subscript,
+  // superscript or caption element; explicit generic,
+  // paragraph, presentation, none and the same text roles
+  // are flagged too. Only a known generic or text element
+  // is judged by its tag, so a section or figure, which a
+  // label turns into a named region or figure, passes, as
+  // does any element with a nameable explicit role such as
+  // img, group or button. A focusable element is skipped,
+  // since a keyboard stop can carry a name, and empty
+  // naming attributes name nothing anyway. Hidden and
+  // aria-hidden elements are skipped. One finding per
+  // prohibited attribute.
+  const prohibitedNameRoles = new Set(['caption', 'code',
+    'deletion', 'emphasis', 'generic', 'insertion', 'none',
+    'paragraph', 'presentation', 'strong', 'subscript',
+    'superscript']);
+  const prohibitedNameTags = {div: 'generic', span: 'generic',
+    b: 'generic', i: 'generic', small: 'generic',
+    u: 'generic', p: 'paragraph', caption: 'caption',
+    code: 'code', strong: 'strong', em: 'emphasis',
+    del: 'deletion', s: 'deletion', ins: 'insertion',
+    sub: 'subscript', sup: 'superscript'};
+  document.querySelectorAll(
+      '[aria-label], [aria-labelledby]').forEach(el => {
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (el.getClientRects().length === 0) return;
+    const tabIndex = el.getAttribute('tabindex');
+    if (tabIndex !== null && parseInt(tabIndex, 10) >= 0) return;
+    if (el.isContentEditable) return;
+    const tag = el.tagName.toLowerCase();
+    const explicit = (el.getAttribute('role') || '')
+      .trim().toLowerCase().split(/\\s+/).filter(Boolean)[0];
+    const role = explicit || prohibitedNameTags[tag];
+    if (!role || !prohibitedNameRoles.has(role)) return;
+    ['aria-label', 'aria-labelledby'].forEach(name => {
+      if (!(el.getAttribute(name) || '').trim()) return;
+      findings.push({type: 'aria-prohibited-attr',
+        severity: 'major',
+        detail: '<' + tag + '> has ' + name + ' but its ' +
+          (explicit ? 'role="' + role + '"'
+            : 'implicit ' + role + ' role') +
+          ' prohibits naming, so assistive technology ' +
+          'drops the name and it is never announced; move ' +
+          'the label onto the control, landmark or image ' +
+          'it describes, give the element a role that can ' +
+          'be named such as group or img, or remove ' + name +
+          ' and put the words in the page text',
         element: tag, px: 0});
     });
   });

@@ -2920,3 +2920,70 @@ def test_state_attrs_on_right_roles_not_flagged(
         '<span aria-hidden="true">'
         '<button aria-checked="true">Icon</button></span>'
         '</main>') == []
+
+
+def aria_prohibited_attr_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>ARIA page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+a,button{{display:inline-block;min-width:44px;min-height:44px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-prohibited-attr"]
+
+
+def test_naming_attrs_on_prohibited_roles_are_flagged(
+        browser, tmp_path):
+    # A label on a plain div or span, a paragraph, a text
+    # element or an explicit presentation or paragraph role
+    # is dropped by assistive technology, so each flags.
+    found = aria_prohibited_attr_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div aria-label="Wrapper">Text</div>'
+        '<span aria-labelledby="h">Stars</span>'
+        '<p aria-label="Intro">Welcome</p>'
+        '<strong aria-label="Important">Sale</strong>'
+        '<div role="presentation" aria-label="Icon">x</div>'
+        '<span role="paragraph" aria-label="Note">Note</span>'
+        '</main>')
+    assert len(found) == 6
+    assert all(f["severity"] == "major" for f in found)
+    assert "aria-label" in found[0]["detail"]
+    assert "generic" in found[0]["detail"]
+    assert "aria-labelledby" in found[1]["detail"]
+    assert "paragraph" in found[2]["detail"]
+    assert "strong" in found[3]["detail"]
+    assert "presentation" in found[4]["detail"]
+    assert "paragraph" in found[5]["detail"]
+
+
+def test_naming_attrs_on_nameable_roles_not_flagged(
+        browser, tmp_path):
+    # Labels on controls, landmarks, a section a label turns
+    # into a region, nameable explicit roles, a focusable
+    # element, and hidden or aria-hidden elements all pass,
+    # as does an empty label that names nothing.
+    assert aria_prohibited_attr_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<button aria-label="Close">x</button>'
+        '<nav aria-label="Primary"><a href="/a">A</a></nav>'
+        '<section aria-label="Offers"><p>Deals</p></section>'
+        '<span role="img" aria-label="4 out of 5 stars">'
+        '****</span>'
+        '<div role="group" aria-label="Size">'
+        '<button>Large</button></div>'
+        '<div tabindex="0" aria-label="Scrollable notes">'
+        'Notes</div>'
+        '<div aria-label="">Text</div>'
+        '<div aria-label="Old" hidden>Old</div>'
+        '<span aria-hidden="true">'
+        '<span aria-label="Icon">x</span></span>'
+        '</main>') == []

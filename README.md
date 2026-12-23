@@ -743,6 +743,26 @@ positives. Hidden and `aria-hidden` elements are
 skipped. One finding per unsupported attribute, naming
 the roles it belongs on.
 
+The aria-prohibited-attr check is the naming counterpart:
+some roles cannot be named at all, so `aria-label` or
+`aria-labelledby` on them is dropped and the name never
+reaches assistive technology, the axe
+`aria-prohibited-attr` rule (WCAG 4.1.2). The usual case
+is a label on a plain `div` or `span`, whose implicit
+`generic` role prohibits naming, or on a paragraph,
+`strong`, `em`, `code`, `del`, `ins`, `sub`, `sup` or
+`caption`; explicit `generic`, `paragraph`,
+`presentation`, `none` and the same text roles flag too.
+Only known generic and text elements are judged by their
+tag, so a `section` a label turns into a named region, a
+`figure`, a control, a landmark and nameable explicit
+roles such as `img`, `group` or `button` all pass, as
+does a focusable element, which can carry a name as a
+keyboard stop. An empty label names nothing and passes.
+Hidden and `aria-hidden` elements are skipped. One
+finding per prohibited attribute, naming the role that
+forbids it.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

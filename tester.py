@@ -28,8 +28,10 @@ objects with no accessible name, image-map areas with
 no alternative text, duplicate accesskey shortcuts,
 unknown ARIA attribute names, ARIA attributes with
 values their type does not accept, role values that
-are not valid WAI-ARIA roles, and widget roles missing
-the state or property WAI-ARIA requires for them.
+are not valid WAI-ARIA roles, widget roles missing
+the state or property WAI-ARIA requires for them, item
+roles outside the container they require, and container
+roles holding none of the child roles they require.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -2517,6 +2519,94 @@ CHECK_JS = """() => {
         'its peers; wrap the items in a ' + wanted[0] +
         ' container, point one at it with aria-owns, or ' +
         'drop the role if it is not part of such a widget',
+      element: tag, px: 0});
+  });
+  // Aria required children: the mirror of the check above.
+  // A container role only means anything with the right
+  // items inside it, so a role="tablist" holding plain
+  // buttons, a menu with no menuitems or a grid with no
+  // rows is announced as a widget with nothing in it (the
+  // axe aria-required-children rule, WCAG 1.3.1). Only
+  // explicit container roles are checked: a plain <ul>
+  // with no <li> is the list check's job. A child counts
+  // by explicit role or by native element (li, option, tr,
+  // td/th, article, a radio input), unless an explicit
+  // role on it overrides its native semantics, and
+  // descendants at any depth count, so a group or rowgroup
+  // wrapper around the items passes. Elements named in
+  // the container's aria-owns count too, with their
+  // descendants. An empty container is skipped, since it
+  // may be filled later; one with content but none of the
+  // required children is flagged. Hidden and aria-hidden
+  // containers are skipped, as in the other checks. One
+  // finding per container.
+  const requiredChildren = {
+    'list': ['listitem'],
+    'listbox': ['option'],
+    'menu': ['menuitem', 'menuitemcheckbox', 'menuitemradio'],
+    'menubar': ['menuitem', 'menuitemcheckbox', 'menuitemradio'],
+    'tablist': ['tab'],
+    'tree': ['treeitem'],
+    'grid': ['row'],
+    'table': ['row'],
+    'treegrid': ['row'],
+    'rowgroup': ['row'],
+    'row': ['cell', 'gridcell', 'columnheader', 'rowheader'],
+    'feed': ['article'],
+    'radiogroup': ['radio']};
+  const nativeChildRoles = {
+    'li': 'listitem', 'option': 'option', 'tr': 'row',
+    'td': 'cell', 'th': 'columnheader', 'article': 'article'};
+  const childRoles = el => {
+    const explicit = (el.getAttribute('role') || '')
+      .trim().toLowerCase().split(/\\s+/).filter(Boolean);
+    if (explicit.length) return explicit;
+    if (el.tagName.toLowerCase() === 'input' &&
+        (el.getAttribute('type') || '').toLowerCase() === 'radio') {
+      return ['radio'];
+    }
+    const native = nativeChildRoles[el.tagName.toLowerCase()];
+    return native ? [native] : [];
+  };
+  document.querySelectorAll('[role]').forEach(el => {
+    const tokens = (el.getAttribute('role') || '')
+      .trim().toLowerCase().split(/\\s+/).filter(Boolean);
+    const role = tokens.find(t => requiredChildren[t]);
+    if (!role) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (el.getClientRects().length === 0) return;
+    const wanted = requiredChildren[role];
+    const owned = (el.getAttribute('aria-owns') || '')
+      .trim().split(/\\s+/).filter(Boolean)
+      .map(id => document.getElementById(id)).filter(Boolean);
+    const hasContent = el.children.length > 0 ||
+      (el.textContent || '').trim() !== '' || owned.length > 0;
+    if (!hasContent) return;
+    const candidates = [];
+    el.querySelectorAll('*').forEach(node => candidates.push(node));
+    owned.forEach(node => {
+      candidates.push(node);
+      node.querySelectorAll('*').forEach(kid => candidates.push(kid));
+    });
+    const satisfied = candidates.some(node =>
+      !node.closest('[hidden]') &&
+      !node.closest('[aria-hidden="true"]') &&
+      childRoles(node).some(r => wanted.includes(r)));
+    if (satisfied) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'aria-required-children',
+      severity: 'major',
+      detail: '<' + tag + '> has role="' + role + '" but ' +
+        'contains no ' + wanted.join(' or ') + ', which ' +
+        'that role requires, so assistive technology ' +
+        'announces a widget with no items in it; give the ' +
+        'items inside it the ' + wanted[0] + ' role, point ' +
+        'it at them with aria-owns, or drop the role if ' +
+        'it is not really such a widget',
       element: tag, px: 0});
   });
   return findings;

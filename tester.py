@@ -30,8 +30,9 @@ unknown ARIA attribute names, ARIA attributes with
 values their type does not accept, role values that
 are not valid WAI-ARIA roles, widget roles missing
 the state or property WAI-ARIA requires for them, item
-roles outside the container they require, and container
-roles holding none of the child roles they require.
+roles outside the container they require, container
+roles holding none of the child roles they require, and
+ARIA state attributes on roles that do not support them.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -2608,6 +2609,119 @@ CHECK_JS = """() => {
         'it at them with aria-owns, or drop the role if ' +
         'it is not really such a widget',
       element: tag, px: 0});
+  });
+  // Aria allowed attr: each role supports a fixed set of
+  // state attributes, so aria-checked on a plain button,
+  // aria-selected on a link or aria-valuenow on a checkbox
+  // is dropped or misread by assistive technology and the
+  // state it was meant to announce never arrives (the axe
+  // aria-allowed-attr rule, WCAG 4.1.2). Only the
+  // restricted state attributes below are checked; global
+  // attributes such as aria-label and aria-hidden are
+  // allowed almost everywhere, and broadly supported ones
+  // such as aria-expanded are left alone to avoid false
+  // positives. The role judged is the explicit role when
+  // present, else the native element's implicit role
+  // (button, link, checkbox, heading and so on); an
+  // element with neither has no role that supports a
+  // state attribute. Hidden and aria-hidden elements are
+  // skipped, as in the other checks. One finding per
+  // unsupported attribute.
+  const allowedAttrRoles = {
+    'aria-checked': ['checkbox', 'menuitemcheckbox',
+      'menuitemradio', 'radio', 'switch'],
+    'aria-selected': ['columnheader', 'gridcell', 'option',
+      'row', 'rowheader', 'tab'],
+    'aria-pressed': ['button'],
+    'aria-valuenow': ['meter', 'progressbar', 'scrollbar',
+      'separator', 'slider', 'spinbutton'],
+    'aria-valuemin': ['meter', 'progressbar', 'scrollbar',
+      'separator', 'slider', 'spinbutton'],
+    'aria-valuemax': ['meter', 'progressbar', 'scrollbar',
+      'separator', 'slider', 'spinbutton'],
+    'aria-valuetext': ['meter', 'progressbar', 'scrollbar',
+      'separator', 'slider', 'spinbutton'],
+    'aria-level': ['heading', 'listitem', 'row', 'treeitem'],
+    'aria-posinset': ['article', 'listitem', 'menuitem',
+      'menuitemcheckbox', 'menuitemradio', 'option',
+      'radio', 'tab', 'treeitem'],
+    'aria-setsize': ['article', 'listitem', 'menuitem',
+      'menuitemcheckbox', 'menuitemradio', 'option',
+      'radio', 'tab', 'treeitem'],
+    'aria-sort': ['columnheader', 'rowheader'],
+    'aria-multiselectable': ['grid', 'listbox', 'tablist',
+      'tree', 'treegrid'],
+    'aria-modal': ['alertdialog', 'dialog'],
+    'aria-autocomplete': ['combobox', 'searchbox',
+      'textbox'],
+    'aria-multiline': ['textbox'],
+    'aria-activedescendant': ['application', 'combobox',
+      'composite', 'grid', 'group', 'listbox', 'menu',
+      'menubar', 'radiogroup', 'tablist', 'toolbar',
+      'tree', 'treegrid']};
+  const implicitRole = el => {
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'a' || tag === 'area') {
+      return el.hasAttribute('href') ? 'link' : 'generic';
+    }
+    if (tag === 'input') {
+      const type = (el.getAttribute('type') || 'text')
+        .toLowerCase();
+      const byType = {checkbox: 'checkbox', radio: 'radio',
+        range: 'slider', number: 'spinbutton',
+        search: 'searchbox', button: 'button',
+        submit: 'button', reset: 'button', image: 'button',
+        hidden: 'none'};
+      return byType[type] || 'textbox';
+    }
+    if (/^h[1-6]$/.test(tag)) return 'heading';
+    const byTag = {button: 'button', summary: 'button',
+      select: el.hasAttribute('multiple') ? 'listbox'
+        : 'combobox',
+      textarea: 'textbox', option: 'option', li: 'listitem',
+      ul: 'list', ol: 'list', menu: 'list', table: 'table',
+      tr: 'row', td: 'cell', th: 'columnheader',
+      img: 'img', nav: 'navigation', main: 'main',
+      header: 'banner', footer: 'contentinfo',
+      aside: 'complementary', form: 'form',
+      article: 'article', fieldset: 'group',
+      details: 'group', dialog: 'dialog',
+      progress: 'progressbar', meter: 'meter',
+      hr: 'separator', output: 'status'};
+    return byTag[tag] || 'generic';
+  };
+  const restrictedSelector = Object.keys(allowedAttrRoles)
+    .map(name => '[' + name + ']').join(',');
+  document.querySelectorAll(restrictedSelector).forEach(el => {
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (el.getClientRects().length === 0) return;
+    const explicit = (el.getAttribute('role') || '')
+      .trim().toLowerCase().split(/\\s+/).filter(Boolean)[0];
+    const role = explicit || implicitRole(el);
+    if (role === 'none' || role === 'presentation') return;
+    const tag = el.tagName.toLowerCase();
+    Object.keys(allowedAttrRoles).forEach(name => {
+      if (!el.hasAttribute(name)) return;
+      const allowed = allowedAttrRoles[name];
+      if (allowed.includes(role)) return;
+      findings.push({type: 'aria-allowed-attr',
+        severity: 'major',
+        detail: '<' + tag + '> has ' + name + ' but its ' +
+          (explicit ? 'role="' + role + '"'
+            : 'implicit ' + role + ' role') +
+          ' does not support it, so assistive technology ' +
+          'may drop the state it was meant to announce; ' +
+          name + ' belongs on ' + allowed.join(', ') +
+          ' - use the attribute that role supports (a ' +
+          'toggle button takes aria-pressed, not ' +
+          'aria-checked), give the element the role it ' +
+          'really has, or remove ' + name,
+        element: tag, px: 0});
+    });
   });
   return findings;
 }"""

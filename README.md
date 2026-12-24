@@ -822,6 +822,20 @@ beside it, and a `<label>` pointed at a
 association) do not name it. Hidden and `aria-hidden`
 bars pass.
 
+The aria-dialog-name check flags a `role="dialog"` or
+`role="alertdialog"` element, or a native open
+`<dialog>`, with no accessible name, the axe
+`aria-dialog-name` rule. A dialog takes over the page
+(a cookie notice, a login form, a delete confirmation),
+so without a name a screen reader announces only
+"dialog" when it opens. The name comes from
+`aria-label`, `aria-labelledby` pointing at real text
+(usually the visible heading), or a `title`. A heading
+inside the dialog does not name it by itself, and
+`aria-describedby` describes it rather than naming it,
+so neither counts. Hidden, `aria-hidden` and closed
+dialogs pass.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

@@ -807,6 +807,21 @@ a `<label>` pointed at a `<div role="meter">` (which has no
 label association) do not name it. Hidden and `aria-hidden`
 meters pass.
 
+The aria-progressbar-name check flags a
+`role="progressbar"` element or a native `<progress>`
+with no accessible name, the axe `aria-progressbar-name`
+rule (WCAG 1.1.1). A progressbar shows how far a task
+has got (an upload, an install, a checkout step), so
+without a name a screen reader announces the percentage
+with nothing saying what is progressing. The name comes
+from `aria-label`, `aria-labelledby` pointing at real
+text, or a `title`; a native `<progress>` also takes an
+associated `<label>`. Text inside the bar, visible text
+beside it, and a `<label>` pointed at a
+`<div role="progressbar">` (which has no label
+association) do not name it. Hidden and `aria-hidden`
+bars pass.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

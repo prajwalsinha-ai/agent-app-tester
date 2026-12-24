@@ -3217,3 +3217,58 @@ def test_named_progressbar_not_flagged(browser, tmp_path):
         '<div role="progressbar" aria-valuenow="1"></div>'
         '</span>'
         '</main>') == []
+
+
+def aria_dialog_name_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Aria dialog name page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+dialog,div[role="dialog"],div[role="alertdialog"]{{
+display:block;width:200px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-dialog-name"]
+
+
+def test_dialog_with_no_name_is_flagged(browser, tmp_path):
+    # A heading inside, aria-describedby, an empty
+    # aria-label and a dangling aria-labelledby all leave
+    # the dialog unnamed, and a native open dialog counts.
+    found = aria_dialog_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="dialog"><h2>Settings</h2></div>'
+        '<div role="alertdialog" aria-describedby="msg">'
+        '<p id="msg">Delete this file?</p></div>'
+        '<div role="dialog" aria-label=" "></div>'
+        '<div role="dialog" aria-labelledby="missing"></div>'
+        '<dialog open><p>Sign in</p></dialog>'
+        '</main>')
+    assert len(found) == 5
+    assert all(f["severity"] == "major" for f in found)
+    assert "dialog" in found[0]["detail"]
+
+
+def test_named_dialog_not_flagged(browser, tmp_path):
+    # aria-label, aria-labelledby to real text and a title
+    # name a dialog; a closed native dialog and hidden
+    # dialogs pass.
+    assert aria_dialog_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="dialog" aria-label="Settings"></div>'
+        '<div role="alertdialog" aria-labelledby="confirm">'
+        '<h2 id="confirm">Delete file?</h2></div>'
+        '<div role="dialog" title="Choose a slot"></div>'
+        '<dialog open aria-label="Sign in"></dialog>'
+        '<dialog><p>Closed</p></dialog>'
+        '<div role="dialog" hidden></div>'
+        '<span aria-hidden="true">'
+        '<div role="dialog"></div></span>'
+        '</main>') == []

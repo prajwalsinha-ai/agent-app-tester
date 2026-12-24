@@ -2931,6 +2931,56 @@ CHECK_JS = """() => {
         'use a native <meter> with an associated <label>',
       element: tag, px: 0});
   });
+  // Aria progressbar name: a progressbar shows how far a
+  // task has got (an upload, an install, a checkout
+  // step), so with no accessible name a screen reader
+  // announces the percentage with nothing saying what is
+  // progressing (the axe aria-progressbar-name rule,
+  // WCAG 1.1.1). The name comes from aria-label,
+  // aria-labelledby pointing at real text, or a title; a
+  // native <progress> also takes an associated <label>.
+  // Text inside the bar and visible text beside it do
+  // not name it, and neither does a <label> pointed at a
+  // <div role="progressbar">, which has no label
+  // association. A native progress element whose role is
+  // overridden away from progressbar, and hidden and
+  // aria-hidden bars, pass. One finding per unnamed bar.
+  document.querySelectorAll('progress, [role]').forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    const isBar = role ? role === 'progressbar' :
+      tag === 'progress';
+    if (!isBar) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    if (tag === 'progress' && el.labels &&
+        Array.from(el.labels).some(
+          label => (label.textContent || '').trim())) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const what = tag === 'progress' ? '<progress>' :
+      '<' + tag + ' role="progressbar">';
+    findings.push({type: 'aria-progressbar-name',
+      severity: 'major',
+      detail: what + ' has no accessible name, so a screen ' +
+        'reader announces its progress without saying ' +
+        'what is progressing (text inside or beside it ' +
+        'does not name it); add an aria-label naming the ' +
+        'task, point aria-labelledby at the visible ' +
+        'label, or use a native <progress> with an ' +
+        'associated <label>',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

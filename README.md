@@ -780,6 +780,20 @@ Icon-only controls, a single letter such as "x" for close,
 controls with no aria naming attribute, and hidden or
 `aria-hidden` controls pass.
 
+The aria-hidden-body check flags `aria-hidden="true"` on the
+`<body>` element, the axe `aria-hidden-body` rule (WCAG
+1.3.1 and 4.1.2, critical in axe, a blocker here). It removes
+the whole page from the accessibility tree while the page
+stays visible and keyboard focus still moves through it, so
+a screen reader announces nothing. It is nearly always left
+behind by a dialog or menu script that hid the page and
+forgot to unhide it on some close path. There is no valid
+use: remove it from the body, hide only a background wrapper
+behind a dialog, or use the native `dialog` element, which
+makes the rest of the page inert. `aria-hidden="false"`, no
+attribute, and `aria-hidden` on a decorative wrapper inside
+the page all pass.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

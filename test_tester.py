@@ -3044,3 +3044,48 @@ def test_visible_text_inside_name_not_flagged(
         '<span aria-hidden="true">'
         '<button aria-label="Gone">Delete</button></span>'
         '</main>') == []
+
+
+def aria_hidden_body_findings(browser, tmp_path, body_attrs,
+                              body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Aria hidden body page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+a,button{{display:inline-block;min-width:44px;min-height:44px}}
+</style>
+</head><body{body_attrs}>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-hidden-body"]
+
+
+def test_aria_hidden_true_on_body_is_flagged(browser, tmp_path):
+    # Hiding the body hides the whole page from assistive
+    # technology, so it is a blocker however it is spelled.
+    for attrs in (' aria-hidden="true"',
+                  ' class="has-dialog" aria-hidden=" TRUE "'):
+        found = aria_hidden_body_findings(
+            browser, tmp_path, attrs,
+            '<main><h1>Site</h1>'
+            '<button>Sign in</button></main>')
+        assert len(found) == 1
+        assert found[0]["severity"] == "blocker"
+        assert "aria-hidden" in found[0]["detail"]
+        assert "body" in found[0]["detail"]
+
+
+def test_aria_hidden_elsewhere_not_flagged(browser, tmp_path):
+    # No attribute, aria-hidden="false", and aria-hidden on
+    # a decorative wrapper inside the page all pass.
+    for attrs, body in (
+            ('', '<main><h1>Site</h1></main>'),
+            (' aria-hidden="false"',
+             '<main><h1>Site</h1></main>'),
+            ('', '<main><h1>Site</h1>'
+                 '<span aria-hidden="true">****</span></main>')):
+        assert aria_hidden_body_findings(
+            browser, tmp_path, attrs, body) == []

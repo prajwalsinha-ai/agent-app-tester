@@ -3089,3 +3089,64 @@ def test_aria_hidden_elsewhere_not_flagged(browser, tmp_path):
                  '<span aria-hidden="true">****</span></main>')):
         assert aria_hidden_body_findings(
             browser, tmp_path, attrs, body) == []
+
+
+def aria_meter_name_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Aria meter name page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+meter,div[role="meter"]{{display:block;width:200px;height:20px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-meter-name"]
+
+
+def test_meter_with_no_name_is_flagged(browser, tmp_path):
+    # The value alone does not say what is measured: text
+    # inside, an empty aria-label, a dangling
+    # aria-labelledby and a <label> pointed at a div all
+    # leave the meter unnamed.
+    found = aria_meter_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="meter" aria-valuenow="75">75%</div>'
+        '<meter value="0.6" max="1">60%</meter>'
+        '<div role="meter" aria-label=" " '
+        'aria-valuenow="3"></div>'
+        '<div role="meter" aria-labelledby="missing" '
+        'aria-valuenow="3"></div>'
+        '<label for="disk">Disk usage</label>'
+        '<div id="disk" role="meter" aria-valuenow="80"></div>'
+        '</main>')
+    assert len(found) == 5
+    assert all(f["severity"] == "major" for f in found)
+    assert "meter" in found[0]["detail"]
+
+
+def test_named_meter_not_flagged(browser, tmp_path):
+    # aria-label, aria-labelledby to real text and a title
+    # name a role="meter"; a native meter also takes an
+    # associated label. Hidden meters pass.
+    assert aria_meter_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="meter" aria-label="Password strength" '
+        'aria-valuenow="3"></div>'
+        '<span id="storage">Storage used</span>'
+        '<div role="meter" aria-labelledby="storage" '
+        'aria-valuenow="80"></div>'
+        '<div role="meter" title="Battery level" '
+        'aria-valuenow="60"></div>'
+        '<label for="fuel">Fuel</label>'
+        '<meter id="fuel" value="0.5" max="1"></meter>'
+        '<label>Signal <meter value="4" max="5"></meter></label>'
+        '<div role="meter" aria-valuenow="1" hidden></div>'
+        '<span aria-hidden="true">'
+        '<div role="meter" aria-valuenow="1"></div></span>'
+        '</main>') == []

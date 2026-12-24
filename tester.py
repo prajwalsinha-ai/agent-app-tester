@@ -2885,6 +2885,52 @@ CHECK_JS = """() => {
         'that sets it remove it on every close path',
       element: 'body', px: 0});
   }
+  // Aria meter name: a meter shows a value in a known
+  // range (password strength, storage used, battery), so
+  // with no accessible name a screen reader announces the
+  // number with nothing saying what it measures (the axe
+  // aria-meter-name rule, WCAG 1.1.1). The name comes from
+  // aria-label, aria-labelledby pointing at real text, or
+  // a title; a native <meter> also takes an associated
+  // <label>. Text inside the meter and visible text beside
+  // it do not name it, and neither does a <label> pointed
+  // at a <div role="meter">, which has no label association.
+  // A native meter whose role is overridden away from
+  // meter, and hidden and aria-hidden meters, pass. One
+  // finding per unnamed meter.
+  document.querySelectorAll('meter, [role]').forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    const isMeter = role ? role === 'meter' : tag === 'meter';
+    if (!isMeter) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    if (tag === 'meter' && el.labels &&
+        Array.from(el.labels).some(
+          label => (label.textContent || '').trim())) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const what = tag === 'meter' ? '<meter>' :
+      '<' + tag + ' role="meter">';
+    findings.push({type: 'aria-meter-name', severity: 'major',
+      detail: what + ' has no accessible name, so a screen ' +
+        'reader announces its value without saying what it ' +
+        'measures (text inside or beside it does not name ' +
+        'it); add an aria-label naming the measurement, ' +
+        'point aria-labelledby at the visible label, or ' +
+        'use a native <meter> with an associated <label>',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

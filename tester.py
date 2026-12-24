@@ -2981,6 +2981,53 @@ CHECK_JS = """() => {
         'associated <label>',
       element: tag, px: 0});
   });
+  // Aria dialog name: a dialog or alertdialog takes over
+  // the page (a cookie notice, a login form, a delete
+  // confirmation), so with no accessible name a screen
+  // reader announces only "dialog" and the user has to
+  // read through it to learn what opened (the axe
+  // aria-dialog-name rule). The name comes from
+  // aria-label, aria-labelledby pointing at real text
+  // (usually the visible heading), or a title. A heading
+  // inside the dialog does not name it by itself, and
+  // aria-describedby describes it rather than naming it,
+  // so neither counts. A native <dialog> counts when it
+  // is open, unless its role is overridden away from
+  // dialog/alertdialog. Hidden and aria-hidden dialogs
+  // pass, since a closed popup is not announced. One
+  // finding per unnamed dialog.
+  document.querySelectorAll('dialog, [role]').forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    const isDialog = role ?
+      (role === 'dialog' || role === 'alertdialog') :
+      (tag === 'dialog' && el.hasAttribute('open'));
+    if (!isDialog) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const what = tag === 'dialog' && !role ? '<dialog>' :
+      '<' + tag + ' role="' + role + '">';
+    findings.push({type: 'aria-dialog-name',
+      severity: 'major',
+      detail: what + ' has no accessible name, so a screen ' +
+        'reader announces only "dialog" when it opens (a ' +
+        'heading inside it and aria-describedby do not ' +
+        'name it); add an aria-label naming its purpose, ' +
+        'or point aria-labelledby at its visible heading',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

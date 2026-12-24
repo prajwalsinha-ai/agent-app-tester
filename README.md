@@ -794,6 +794,19 @@ makes the rest of the page inert. `aria-hidden="false"`, no
 attribute, and `aria-hidden` on a decorative wrapper inside
 the page all pass.
 
+The aria-meter-name check flags a `role="meter"` element or a
+native `<meter>` with no accessible name, the axe
+`aria-meter-name` rule (WCAG 1.1.1). A meter shows a value in
+a known range (password strength, storage used, battery), so
+without a name a screen reader announces the number with
+nothing saying what it measures. The name comes from
+`aria-label`, `aria-labelledby` pointing at real text, or a
+`title`; a native `<meter>` also takes an associated
+`<label>`. Text inside the meter, visible text beside it, and
+a `<label>` pointed at a `<div role="meter">` (which has no
+label association) do not name it. Hidden and `aria-hidden`
+meters pass.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

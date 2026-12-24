@@ -2858,6 +2858,33 @@ CHECK_JS = """() => {
         'move the extra context to aria-describedby',
       element: tag, px: 0});
   });
+  // aria-hidden="true" on the <body> removes the whole
+  // page from the accessibility tree (the axe
+  // aria-hidden-body rule, WCAG 1.3.1 and 4.1.2): the page
+  // looks normal, keyboard focus still moves through it,
+  // but a screen reader announces nothing. It is nearly
+  // always left behind by a dialog or menu script that hid
+  // the page and forgot to unhide it. There is no valid
+  // use: hide a background wrapper instead, or use the
+  // native dialog element, which makes the rest inert.
+  // Only the exact value "true" (case and surrounding
+  // space aside) hides; "false" and no attribute pass, as
+  // does aria-hidden on a decorative wrapper inside the
+  // page. One blocker finding.
+  if (document.body &&
+      (document.body.getAttribute('aria-hidden') || '')
+        .trim().toLowerCase() === 'true') {
+    findings.push({type: 'aria-hidden-body',
+      severity: 'blocker',
+      detail: '<body> has aria-hidden="true", which hides ' +
+        'the whole page from assistive technology while it ' +
+        'stays visible and focusable, so a screen reader ' +
+        'announces nothing; remove it from the body, hide ' +
+        'only a background wrapper behind a dialog, or use ' +
+        'the native dialog element, and make any script ' +
+        'that sets it remove it on every close path',
+      element: 'body', px: 0});
+  }
   return findings;
 }"""
 

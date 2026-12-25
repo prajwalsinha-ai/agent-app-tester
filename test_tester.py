@@ -3480,3 +3480,63 @@ def test_named_summary_not_flagged(browser, tmp_path):
         '<details><summary role="button"></summary>'
         '<p>Nine</p></details>'
         '</main>') == []
+
+
+def aria_tooltip_name_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Aria tooltip name page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+div[role]{{display:block;width:200px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-tooltip-name"]
+
+
+def test_tooltip_with_no_name_is_flagged(browser, tmp_path):
+    # An empty tooltip, whitespace only, text hidden from
+    # assistive technology, an empty aria-label and a
+    # dangling aria-labelledby all leave it unnamed; text
+    # beside it does not name it.
+    found = aria_tooltip_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<button aria-describedby="tip1">?</button>'
+        '<div id="tip1" role="tooltip"></div>'
+        '<div role="tooltip">  </div>'
+        '<span>Your card security code</span>'
+        '<div role="tooltip"><span aria-hidden="true">'
+        'The 3 digits on the back</span></div>'
+        '<div role="tooltip" aria-label=" "></div>'
+        '<div role="tooltip" aria-labelledby="missing">'
+        '</div>'
+        '</main>')
+    assert len(found) == 5
+    assert all(f["severity"] == "major" for f in found)
+    assert "tooltip" in found[0]["detail"]
+
+
+def test_named_tooltip_not_flagged(browser, tmp_path):
+    # Text inside, aria-label, aria-labelledby to real
+    # text, a title and an image alt name a tooltip;
+    # hidden and aria-hidden tooltips pass.
+    assert aria_tooltip_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="tooltip">The 3 digits on the back</div>'
+        '<div role="tooltip" aria-label="Card code"></div>'
+        '<span id="tip-label">Expiry date</span>'
+        '<div role="tooltip" aria-labelledby="tip-label">'
+        '</div>'
+        '<div role="tooltip" title="Postcode"></div>'
+        '<div role="tooltip"><img alt="Help" src="data:,">'
+        '</div>'
+        '<div role="tooltip" hidden></div>'
+        '<span aria-hidden="true">'
+        '<div role="tooltip"></div></span>'
+        '</main>') == []

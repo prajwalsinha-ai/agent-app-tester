@@ -35,7 +35,8 @@ roles holding none of the child roles they require, and
 ARIA state attributes on roles that do not support them,
 naming attributes on roles that prohibit being named, and
 controls whose accessible name does not contain their
-visible text.
+visible text, and disclosure summaries with no
+accessible name.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -3129,6 +3130,58 @@ CHECK_JS = """() => {
         'its name); add an aria-label, or point ' +
         'aria-labelledby at the visible label',
       element: tag, px: 0});
+  });
+  // Summary name: the <summary> of a <details> is the
+  // disclosure control that opens it, so with no
+  // accessible name a screen reader announces only the
+  // collapsed or expanded state, with nothing saying
+  // what will open (the axe summary-name rule, WCAG
+  // 4.1.2); an icon-only summary is the usual case. The
+  // name comes from its text, aria-label,
+  // aria-labelledby pointing at real text, a title, or
+  // a descendant image's alt. Text inside an
+  // aria-hidden descendant is out of the accessibility
+  // tree, so it does not name it, and neither does
+  // text beside the summary. Only the first summary
+  // child of a details is its control: extra summaries,
+  // a summary outside details, and one with an explicit
+  // role (left to the control-name check) pass, as do
+  // hidden and aria-hidden summaries. One finding per
+  // unnamed summary.
+  document.querySelectorAll('details > summary').forEach(el => {
+    const first = Array.from(el.parentElement.children)
+      .find(child => child.tagName === 'SUMMARY');
+    if (first !== el) return;
+    if ((el.getAttribute('role') || '').trim()) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    const named = Array.from(el.childNodes).some(function walk(node) {
+      if (node.nodeType === 3) return node.textContent.trim();
+      if (node.nodeType !== 1) return false;
+      if (node.getAttribute('aria-hidden') === 'true') return false;
+      if ((node.getAttribute('aria-label') || '').trim()) return true;
+      if (node.tagName === 'IMG' &&
+          (node.getAttribute('alt') || '').trim()) return true;
+      return Array.from(node.childNodes).some(walk);
+    });
+    if (named) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    findings.push({type: 'summary-name', severity: 'major',
+      detail: '<summary> has no accessible name, so a ' +
+        'screen reader announces only that it is collapsed ' +
+        'or expanded, without saying what it opens; put ' +
+        'descriptive text inside it, or add an aria-label',
+      element: 'summary', px: 0});
   });
   return findings;
 }"""

@@ -869,6 +869,23 @@ pointed at a `<div>`, a placeholder and
 form-label check instead, so they are not reported
 twice. Hidden and `aria-hidden` fields pass.
 
+The summary-name check flags the `<summary>` of a
+`<details>` disclosure with no accessible name, the axe
+`summary-name` rule (WCAG 4.1.2). The summary is the
+control that opens the section, so without a name a
+screen reader announces only that it is collapsed or
+expanded, with nothing saying what will open; an
+icon-only summary is the usual case. The name comes
+from the text inside it, `aria-label`,
+`aria-labelledby` pointing at real text, a `title`, or
+a descendant image's `alt`; text inside an
+`aria-hidden` descendant and text beside the summary
+do not name it. Only the first `<summary>` child of a
+`<details>` is its control, so extra summaries, a
+summary outside `<details>` and one with an explicit
+role (covered by the control-name check) pass, as do
+hidden and `aria-hidden` summaries.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

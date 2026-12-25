@@ -3085,6 +3085,51 @@ CHECK_JS = """() => {
         'aria-labelledby at the visible label',
       element: tag, px: 0});
   });
+  // Aria input field name: a custom textbox, combobox,
+  // listbox, searchbox, slider or spinbutton built with
+  // ARIA roles and no accessible name is announced as
+  // just "textbox" or "slider", with nothing saying what
+  // to enter or choose (the axe aria-input-field-name
+  // rule, WCAG 4.1.2). The name comes from aria-label,
+  // aria-labelledby pointing at real text, or a title.
+  // Text inside the element is its current value or its
+  // options, not its name, and text beside it, a <label>
+  // pointed at a <div>, a placeholder and
+  // aria-describedby do not name it either. Native
+  // input, select and textarea elements are left to the
+  // form-label check above, so they are not reported
+  // twice. Hidden and aria-hidden fields pass. One
+  // finding per unnamed field.
+  document.querySelectorAll('[role]').forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (!['textbox', 'combobox', 'listbox', 'searchbox',
+          'slider', 'spinbutton'].includes(role)) return;
+    if (['input', 'select', 'textarea'].includes(tag)) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    findings.push({type: 'aria-input-field-name',
+      severity: 'major',
+      detail: '<' + tag + ' role="' + role + '"> has no ' +
+        'accessible name, so a screen reader announces ' +
+        'only its role without saying what to enter or ' +
+        'choose (the text inside it is its value, not ' +
+        'its name); add an aria-label, or point ' +
+        'aria-labelledby at the visible label',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

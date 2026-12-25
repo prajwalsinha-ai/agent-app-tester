@@ -3345,3 +3345,68 @@ def test_named_toggle_field_not_flagged(browser, tmp_path):
         '<div role="switch" aria-checked="false"></div>'
         '</span>'
         '</main>') == []
+
+
+def aria_input_field_name_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Aria input field name page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+div[role]{{display:block;width:200px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-input-field-name"]
+
+
+def test_input_field_with_no_name_is_flagged(browser, tmp_path):
+    # The text inside a field is its value, not its name,
+    # and a <label> pointed at a div, a placeholder, an
+    # empty aria-label and a dangling aria-labelledby all
+    # leave it unnamed.
+    found = aria_input_field_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<span>City</span>'
+        '<div role="textbox">Pune</div>'
+        '<label for="when">When</label>'
+        '<div id="when" role="combobox" '
+        'aria-expanded="false">Any time</div>'
+        '<div role="listbox"><div role="option" '
+        'aria-selected="true">Small</div></div>'
+        '<div role="slider" aria-valuenow="40" '
+        'aria-valuemin="0" aria-valuemax="100"></div>'
+        '<div role="spinbutton" aria-label=" " '
+        'aria-valuenow="2"></div>'
+        '<div role="searchbox" '
+        'aria-labelledby="missing"></div>'
+        '</main>')
+    assert len(found) == 6
+    assert all(f["severity"] == "major" for f in found)
+    assert "textbox" in found[0]["detail"]
+
+
+def test_named_input_field_not_flagged(browser, tmp_path):
+    # aria-label, aria-labelledby to real text and a title
+    # name a field; native fields are left to the
+    # form-label check, and hidden fields pass.
+    assert aria_input_field_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="textbox" aria-label="City"></div>'
+        '<span id="when-label">When</span>'
+        '<div role="combobox" aria-expanded="false" '
+        'aria-labelledby="when-label">Any time</div>'
+        '<div role="slider" title="Volume" '
+        'aria-valuenow="40" aria-valuemin="0" '
+        'aria-valuemax="100"></div>'
+        '<label>Search <input type="search"></label>'
+        '<div role="textbox" hidden></div>'
+        '<span aria-hidden="true">'
+        '<div role="spinbutton" aria-valuenow="1"></div>'
+        '</span>'
+        '</main>') == []

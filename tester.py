@@ -3028,6 +3028,63 @@ CHECK_JS = """() => {
         'or point aria-labelledby at its visible heading',
       element: tag, px: 0});
   });
+  // Aria toggle field name: a custom checkbox, switch,
+  // radio, checkable menu item or radio group built with
+  // ARIA roles and no accessible name is announced as just
+  // "switch, off" or "checkbox, not checked", with nothing
+  // saying what it controls (the axe
+  // aria-toggle-field-name rule, WCAG 4.1.2). The name
+  // comes from aria-label, aria-labelledby pointing at
+  // real text, a title, or text inside the element (a
+  // descendant image's alt counts too); text beside it
+  // and a <label> pointed at a <div> do not name it, since
+  // a div has no label association. A radiogroup is named
+  // by its author only, so the text of the radios inside
+  // it does not name the group. Native checkbox and radio
+  // inputs are left to the form-label check above, so
+  // they are not reported twice. Hidden and aria-hidden
+  // toggles pass. One finding per unnamed toggle.
+  document.querySelectorAll('[role]').forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (!['checkbox', 'switch', 'radio',
+          'menuitemcheckbox', 'menuitemradio',
+          'radiogroup'].includes(role)) return;
+    if (tag === 'input') return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    if (role !== 'radiogroup') {
+      const clone = el.cloneNode(true);
+      clone.querySelectorAll('[aria-hidden="true"]')
+        .forEach(node => node.remove());
+      if ((clone.textContent || '').trim()) return;
+      const imgAlt = Array.from(clone.querySelectorAll('img'))
+        .some(img => (img.getAttribute('alt') || '').trim() ||
+          (img.getAttribute('aria-label') || '').trim());
+      if (imgAlt) return;
+    }
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    findings.push({type: 'aria-toggle-field-name',
+      severity: 'major',
+      detail: '<' + tag + ' role="' + role + '"> has no ' +
+        'accessible name, so a screen reader announces ' +
+        'only its role and state without saying what it ' +
+        'controls (text beside it does not name it); add ' +
+        'text inside it, an aria-label, or point ' +
+        'aria-labelledby at the visible label',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

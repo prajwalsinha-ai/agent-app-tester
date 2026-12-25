@@ -3410,3 +3410,73 @@ def test_named_input_field_not_flagged(browser, tmp_path):
         '<div role="spinbutton" aria-valuenow="1"></div>'
         '</span>'
         '</main>') == []
+
+
+def summary_name_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Summary name page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+summary{{display:block;width:200px;height:44px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "summary-name"]
+
+
+def test_summary_with_no_name_is_flagged(browser, tmp_path):
+    # An empty summary, whitespace only, text hidden from
+    # assistive technology, an empty aria-label and a
+    # dangling aria-labelledby all leave the disclosure
+    # control unnamed; text beside it does not name it.
+    found = summary_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<details><summary></summary><p>One</p></details>'
+        '<details><summary>  </summary><p>Two</p></details>'
+        '<span>Delivery options</span>'
+        '<details><summary><span aria-hidden="true">'
+        'Delivery</span></summary><p>Three</p></details>'
+        '<details><summary aria-label=" "></summary>'
+        '<p>Four</p></details>'
+        '<details><summary aria-labelledby="missing">'
+        '</summary><p>Five</p></details>'
+        '</main>')
+    assert len(found) == 5
+    assert all(f["severity"] == "major" for f in found)
+    assert "summary" in found[0]["detail"]
+
+
+def test_named_summary_not_flagged(browser, tmp_path):
+    # Text, aria-label, aria-labelledby to real text, a
+    # title and an image alt name a summary; hidden and
+    # aria-hidden summaries, an extra summary, a summary
+    # outside details and one with an explicit role pass.
+    assert summary_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<details><summary>Delivery options</summary>'
+        '<p>One</p></details>'
+        '<details><summary aria-label="Returns"></summary>'
+        '<p>Two</p></details>'
+        '<span id="sizes-label">Sizes</span>'
+        '<details><summary aria-labelledby="sizes-label">'
+        '</summary><p>Three</p></details>'
+        '<details><summary title="Warranty"></summary>'
+        '<p>Four</p></details>'
+        '<details><summary><img alt="Care guide" '
+        'src="data:,"></summary><p>Five</p></details>'
+        '<details hidden><summary></summary><p>Six</p>'
+        '</details>'
+        '<span aria-hidden="true"><details><summary>'
+        '</summary><p>Seven</p></details></span>'
+        '<details><summary>More</summary><summary>'
+        '</summary><p>Eight</p></details>'
+        '<summary></summary>'
+        '<details><summary role="button"></summary>'
+        '<p>Nine</p></details>'
+        '</main>') == []

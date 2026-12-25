@@ -3183,6 +3183,57 @@ CHECK_JS = """() => {
         'descriptive text inside it, or add an aria-label',
       element: 'summary', px: 0});
   });
+  // Aria tooltip name: a tooltip is the hint that
+  // explains a button, icon or field, so with no
+  // accessible name a screen reader announces that a
+  // tooltip exists without saying what it says (the axe
+  // aria-tooltip-name rule, WCAG 4.1.2). The name is
+  // normally the text inside it; aria-label,
+  // aria-labelledby pointing at real text, a title, or
+  // a descendant image's alt also count. Text inside an
+  // aria-hidden descendant is out of the accessibility
+  // tree, so it does not name it, and neither does text
+  // beside the tooltip or a data attribute a script
+  // copies in later. Hidden and aria-hidden tooltips
+  // pass, since a tooltip that is not shown yet is not
+  // announced. One finding per unnamed tooltip.
+  document.querySelectorAll('[role]').forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (role !== 'tooltip') return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    const named = Array.from(el.childNodes).some(function walk(node) {
+      if (node.nodeType === 3) return node.textContent.trim();
+      if (node.nodeType !== 1) return false;
+      if (node.getAttribute('aria-hidden') === 'true') return false;
+      if ((node.getAttribute('aria-label') || '').trim()) return true;
+      if (node.tagName === 'IMG' &&
+          (node.getAttribute('alt') || '').trim()) return true;
+      return Array.from(node.childNodes).some(walk);
+    });
+    if (named) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    findings.push({type: 'aria-tooltip-name',
+      severity: 'major',
+      detail: '<' + tag + ' role="tooltip"> has no ' +
+        'accessible name, so a screen reader announces ' +
+        'a tooltip without the hint it shows; put the ' +
+        'hint as text inside it, or add an aria-label ' +
+        'with the same meaning',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

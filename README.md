@@ -836,6 +836,22 @@ inside the dialog does not name it by itself, and
 so neither counts. Hidden, `aria-hidden` and closed
 dialogs pass.
 
+The aria-toggle-field-name check flags a custom toggle
+built with ARIA roles (`role="checkbox"`, `role="switch"`,
+`role="radio"`, `role="menuitemcheckbox"`,
+`role="menuitemradio"` or `role="radiogroup"`) with no
+accessible name, the axe `aria-toggle-field-name` rule
+(WCAG 4.1.2). Without a name a screen reader announces
+only "switch, off" or "checkbox, not checked", with
+nothing saying what it controls. The name comes from
+`aria-label`, `aria-labelledby` pointing at real text, a
+`title`, or text inside the element; text beside it and a
+`<label>` pointed at a `<div>` do not name it, and the
+radios inside a `radiogroup` do not name the group.
+Native checkbox and radio inputs are covered by the
+form-label check instead, so they are not reported twice.
+Hidden and `aria-hidden` toggles pass.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

@@ -886,6 +886,19 @@ summary outside `<details>` and one with an explicit
 role (covered by the control-name check) pass, as do
 hidden and `aria-hidden` summaries.
 
+The aria-tooltip-name check flags an element with
+`role="tooltip"` and no accessible name, the axe
+`aria-tooltip-name` rule (WCAG 4.1.2). A tooltip is the
+hint that explains a button, icon or field, so without
+a name a screen reader announces a tooltip without the
+hint it shows. The name is normally the text inside
+it; `aria-label`, `aria-labelledby` pointing at real
+text, a `title`, or a descendant image's `alt` also
+count. Text inside an `aria-hidden` descendant, text
+beside the tooltip and a data attribute a script
+copies in later do not name it. Hidden and
+`aria-hidden` tooltips pass.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

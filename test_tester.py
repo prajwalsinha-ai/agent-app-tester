@@ -3272,3 +3272,76 @@ def test_named_dialog_not_flagged(browser, tmp_path):
         '<span aria-hidden="true">'
         '<div role="dialog"></div></span>'
         '</main>') == []
+
+
+def aria_toggle_field_name_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Aria toggle field name page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+div[role]{{display:block;width:200px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-toggle-field-name"]
+
+
+def test_toggle_field_with_no_name_is_flagged(browser, tmp_path):
+    # Text beside the toggle, a <label> pointed at a div, an
+    # empty aria-label and a dangling aria-labelledby all
+    # leave it unnamed, and the radios inside a radiogroup
+    # do not name the group itself.
+    found = aria_toggle_field_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<span>Dark mode</span>'
+        '<div role="switch" aria-checked="false"></div>'
+        '<label for="agree">I agree</label>'
+        '<div id="agree" role="checkbox" '
+        'aria-checked="false"></div>'
+        '<div role="radio" aria-label=" " '
+        'aria-checked="false"></div>'
+        '<div role="menuitemcheckbox" '
+        'aria-labelledby="missing" '
+        'aria-checked="true"></div>'
+        '<div role="radiogroup">'
+        '<div role="radio" aria-label="Small" '
+        'aria-checked="true"></div>'
+        '<div role="radio" aria-label="Large" '
+        'aria-checked="false"></div></div>'
+        '</main>')
+    assert len(found) == 5
+    assert all(f["severity"] == "major" for f in found)
+    assert "switch" in found[0]["detail"]
+
+
+def test_named_toggle_field_not_flagged(browser, tmp_path):
+    # aria-label, text inside, aria-labelledby to real text
+    # and a title name a toggle; a native checkbox is left
+    # to the form-label check, and hidden toggles pass.
+    assert aria_toggle_field_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div role="switch" aria-label="Dark mode" '
+        'aria-checked="false"></div>'
+        '<div role="checkbox" aria-checked="true">'
+        'I agree to the terms</div>'
+        '<span id="size-small">Small</span>'
+        '<div role="radio" aria-labelledby="size-small" '
+        'aria-checked="false"></div>'
+        '<div role="menuitemradio" title="Sort by name" '
+        'aria-checked="true"></div>'
+        '<div role="radiogroup" aria-label="Size">'
+        '<div role="radio" aria-label="Small" '
+        'aria-checked="true"></div></div>'
+        '<label><input type="checkbox"> Email me</label>'
+        '<div role="switch" aria-checked="false" hidden>'
+        '</div>'
+        '<span aria-hidden="true">'
+        '<div role="switch" aria-checked="false"></div>'
+        '</span>'
+        '</main>') == []

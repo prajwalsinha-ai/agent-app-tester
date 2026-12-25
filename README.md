@@ -852,6 +852,23 @@ Native checkbox and radio inputs are covered by the
 form-label check instead, so they are not reported twice.
 Hidden and `aria-hidden` toggles pass.
 
+The aria-input-field-name check flags a custom input
+field built with ARIA roles (`role="textbox"`,
+`role="combobox"`, `role="listbox"`, `role="searchbox"`,
+`role="slider"` or `role="spinbutton"`) with no
+accessible name, the axe `aria-input-field-name` rule
+(WCAG 4.1.2). Without a name a screen reader announces
+only "textbox" or "slider", with nothing saying what to
+enter or choose. The name comes from `aria-label`,
+`aria-labelledby` pointing at real text, or a `title`;
+the text inside the field is its current value or its
+options, not its name, and text beside it, a `<label>`
+pointed at a `<div>`, a placeholder and
+`aria-describedby` do not name it. Native `input`,
+`select` and `textarea` elements are covered by the
+form-label check instead, so they are not reported
+twice. Hidden and `aria-hidden` fields pass.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

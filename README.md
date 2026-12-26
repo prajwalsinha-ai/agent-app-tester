@@ -918,6 +918,22 @@ A plain decorative element, an empty `aria-label=""`, a
 disabled control and hidden elements pass, and
 `aria-hidden="true"` is left to the aria-hidden checks.
 
+The aria-deprecated-role check flags `role="directory"`,
+`role="doc-endnote"` and `role="doc-biblioentry"`, the
+axe `aria-deprecated-role` rule (WCAG 4.1.2). Those
+roles are retired in the ARIA and DPUB-ARIA
+specifications, so newer browsers and screen readers
+may give them no special meaning and the author's
+intent is silently lost. A table of contents marked
+`role="directory"` is the usual case: use a plain list,
+usually inside a labelled `nav`, or `role="list"`.
+Footnotes and references belong in `doc-endnotes` and
+`doc-bibliography` sections with no role on each item.
+The first role token is the one the browser uses, so
+`role="directory list"` is still flagged, while a
+deprecated token after a modern first role passes, as
+do hidden and `aria-hidden` elements.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

@@ -3403,6 +3403,52 @@ CHECK_JS = """() => {
         'corner or spacer cell to a <td>',
       element: tag, px: 0});
   });
+  // Image redundant alt: an <img> whose alt text exactly
+  // repeats the text of the link, button, paragraph, list
+  // item or table cell around it (the axe
+  // image-redundant-alt rule, a minor best practice) is
+  // announced twice by a screen reader, once as the
+  // image and once as the text. A product photo with
+  // alt="Red shoes" inside a link that also says "Red
+  // shoes" is the usual case: give the image alt="" so
+  // it is skipped, or write alt text about something the
+  // visible text does not say. The match is exact apart
+  // from case and extra whitespace, so alt text that
+  // adds detail passes, as do an image that is the only
+  // content of its link (its alt is the link name), an
+  // empty alt, a presentational image, and hidden or
+  // aria-hidden images. Text inside an aria-hidden
+  // descendant is not announced, so it does not count
+  // as the repeated text. One finding per image.
+  document.querySelectorAll('img[alt]').forEach(el => {
+    const norm = s => (s || '').trim().toLowerCase()
+      .replace(/\s+/g, ' ');
+    const alt = norm(el.getAttribute('alt'));
+    if (!alt) return;
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (role === 'presentation' || role === 'none') return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const box = el.closest('a, button, p, li, td, th');
+    if (!box) return;
+    const clone = box.cloneNode(true);
+    clone.querySelectorAll('[aria-hidden="true"], script, style')
+      .forEach(n => n.remove());
+    if (norm(clone.textContent) !== alt) return;
+    findings.push({type: 'image-redundant-alt',
+      severity: 'minor',
+      detail: '<img> alt text "' +
+        (el.getAttribute('alt') || '').trim() +
+        '" repeats the text around it, so a screen reader ' +
+        'announces the same words twice; use alt="" if the ' +
+        'image adds nothing beyond that text, or describe ' +
+        'something the text does not say',
+      element: 'img', px: 0});
+  });
   return findings;
 }"""
 

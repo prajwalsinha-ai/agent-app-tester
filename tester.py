@@ -3308,6 +3308,48 @@ CHECK_JS = """() => {
         'role="' + role + '" if it is real content',
       element: tag, px: 0});
   });
+  // Aria deprecated role: directory, doc-endnote and
+  // doc-biblioentry are roles the ARIA and DPUB-ARIA
+  // specifications have retired, so newer browsers and
+  // screen readers may give them no special meaning and
+  // whatever the author meant is silently lost (the axe
+  // aria-deprecated-role rule, WCAG 4.1.2). A table of
+  // contents marked role="directory" is the usual case:
+  // a plain list, usually in a labelled nav, does the
+  // job now, and footnotes and references belong in
+  // doc-endnotes and doc-bibliography sections with no
+  // role on each item. The first role token is the one
+  // the browser uses, so a modern fallback after it,
+  // such as role="directory list", does not rescue it,
+  // while a deprecated token after a modern one is
+  // never used and passes. Hidden and aria-hidden
+  // elements pass. One finding per element.
+  const deprecatedRoles = {
+    'directory': 'use a plain list, usually inside a ' +
+      'labelled nav, or role="list"',
+    'doc-endnote': 'drop the role and put the notes in ' +
+      'a section with role="doc-endnotes"',
+    'doc-biblioentry': 'drop the role and put the ' +
+      'entries in a section with ' +
+      'role="doc-bibliography"'};
+  document.querySelectorAll('[role]').forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (!deprecatedRoles[role]) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    findings.push({type: 'aria-deprecated-role',
+      severity: 'minor',
+      detail: '<' + tag + ' role="' + role + '"> uses a ' +
+        'deprecated ARIA role, so newer screen readers ' +
+        'may announce it with no special meaning and ' +
+        'the intent is lost; ' + deprecatedRoles[role],
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

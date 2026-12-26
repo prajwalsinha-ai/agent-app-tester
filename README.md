@@ -934,6 +934,21 @@ The first role token is the one the browser uses, so
 deprecated token after a modern first role passes, as
 do hidden and `aria-hidden` elements.
 
+The empty-table-header check flags a `<th>` or
+`role="columnheader"` / `role="rowheader"` cell with no
+discernible text, the axe `empty-table-header` rule (a
+best practice supporting WCAG 1.3.1). The header labels
+its row or column, so an empty one, often a corner or
+spacer cell marked up as `<th>` or an icon-only
+header, leaves a screen reader announcing the data
+cells with no header context and sighted users with no
+label either. Add visible header text, or change a
+corner or spacer cell to a `<td>`. An `aria-label` on
+the header alone does not count, because there is
+still no visible label; visible or visually hidden
+text and a descendant image's `alt` pass, as do layout
+tables and hidden or `aria-hidden` headers.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

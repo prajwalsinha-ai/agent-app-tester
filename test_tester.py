@@ -3650,3 +3650,63 @@ def test_modern_aria_role_not_flagged(browser, tmp_path):
         '<span aria-hidden="true">'
         '<div role="doc-endnote">Five</div></span>'
         '</main>') == []
+
+
+def empty_table_header_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Empty table header page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "empty-table-header"]
+
+
+def test_empty_table_header_is_flagged(browser, tmp_path):
+    # An empty, whitespace-only or aria-label-only <th>,
+    # an empty role header, and a header whose only text
+    # is aria-hidden all leave the column unlabelled.
+    found = empty_table_header_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<table><tr><th></th><th>   </th>'
+        '<th aria-label="Price"></th>'
+        '<th><span aria-hidden="true">Stock</span></th>'
+        '<th><img alt="" src="data:,"></th></tr>'
+        '<tr><td>One</td><td>Two</td><td>Three</td>'
+        '<td>Four</td><td>Five</td></tr></table>'
+        '<div role="table"><div role="row">'
+        '<div role="columnheader"></div>'
+        '<div role="cell">Six</div></div></div>'
+        '</main>')
+    assert len(found) == 6
+    assert all(f["severity"] == "minor" for f in found)
+    assert "aria-label" in found[0]["detail"]
+
+
+def test_labelled_table_header_not_flagged(browser, tmp_path):
+    # Header text, visually hidden text, image alt, an
+    # empty data cell, a header role overridden to cell,
+    # a layout table, and hidden or aria-hidden headers
+    # pass.
+    assert empty_table_header_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<table><tr><th scope="col">Name</th>'
+        '<th scope="col"><span>Price</span></th>'
+        '<th scope="col"><img alt="Stock" src="data:,"></th>'
+        '<th role="cell"></th><td></td></tr>'
+        '<tr><td>One</td><td>Two</td><td>Three</td>'
+        '<td>Four</td><td>Five</td></tr></table>'
+        '<table role="presentation"><tr><th></th>'
+        '<td>Six</td></tr></table>'
+        '<table><tr><th hidden></th>'
+        '<th aria-hidden="true"></th><td>Seven</td></tr>'
+        '</table>'
+        '<div role="rowheader">Total</div>'
+        '</main>') == []

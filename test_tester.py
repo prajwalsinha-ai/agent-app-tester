@@ -3540,3 +3540,58 @@ def test_named_tooltip_not_flagged(browser, tmp_path):
         '<span aria-hidden="true">'
         '<div role="tooltip"></div></span>'
         '</main>') == []
+
+
+def presentation_role_conflict_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Presentation role conflict page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "presentation-role-conflict"]
+
+
+def test_presentation_role_conflict_is_flagged(browser, tmp_path):
+    # A focusable element, a natively focusable control, a
+    # link and an element carrying a global ARIA attribute
+    # all make browsers ignore role=presentation/none.
+    found = presentation_role_conflict_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<img role="presentation" tabindex="0" alt="" '
+        'src="data:,">'
+        '<button role="none">Save</button>'
+        '<a role="presentation" href="/next">Next</a>'
+        '<table role="presentation" aria-label="Prices">'
+        '<tr><td>One</td></tr></table>'
+        '<div role="none" aria-live="polite">Saved</div>'
+        '</main>')
+    assert len(found) == 5
+    assert all(f["severity"] == "minor" for f in found)
+    assert "aria-label" in found[3]["detail"]
+
+
+def test_plain_presentation_role_not_flagged(browser, tmp_path):
+    # Plain decorative elements, an empty aria-label, a
+    # disabled control, a link with no href, a hidden input
+    # and hidden or aria-hidden elements pass.
+    assert presentation_role_conflict_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<img role="presentation" alt="" src="data:,">'
+        '<ul role="none"><li>One</li></ul>'
+        '<div role="presentation" aria-label="">Two</div>'
+        '<button role="none" disabled>Save</button>'
+        '<a role="presentation">Next</a>'
+        '<input role="none" type="hidden" value="x">'
+        '<div role="presentation" tabindex="0" hidden>'
+        'Three</div>'
+        '<span aria-hidden="true">'
+        '<div role="none" aria-label="Icon">Four</div></span>'
+        '</main>') == []

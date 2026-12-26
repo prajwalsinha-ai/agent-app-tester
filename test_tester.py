@@ -3710,3 +3710,63 @@ def test_labelled_table_header_not_flagged(browser, tmp_path):
         '</table>'
         '<div role="rowheader">Total</div>'
         '</main>') == []
+
+
+def image_redundant_alt_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Image redundant alt page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "image-redundant-alt"]
+
+
+def test_image_redundant_alt_is_flagged(browser, tmp_path):
+    # Alt text that exactly repeats the enclosing link,
+    # button, paragraph, list item or table cell text is
+    # announced twice; case and extra whitespace in the
+    # alt do not save it.
+    found = image_redundant_alt_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<a href="/home"><img alt="Home" src="data:,">Home</a>'
+        '<button><img alt="Save  changes" src="data:,">'
+        'save changes</button>'
+        '<p><img alt="Cats" src="data:,">Cats</p>'
+        '<ul><li><img alt="Dogs" src="data:,">Dogs</li></ul>'
+        '<table><tr><td><img alt="Fish" src="data:,">Fish'
+        '</td></tr></table>'
+        '</main>')
+    assert len(found) == 5
+    assert all(f["severity"] == "minor" for f in found)
+    assert "Home" in found[0]["detail"]
+
+
+def test_image_alt_that_adds_detail_not_flagged(browser, tmp_path):
+    # An image alone in a link (its alt is the link name),
+    # alt text with more detail than the visible text, an
+    # empty alt, a presentational or hidden image, text
+    # that is aria-hidden, and an image outside the checked
+    # containers all pass.
+    assert image_redundant_alt_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<a href="/home"><img alt="Home" src="data:,"></a>'
+        '<a href="/shoes"><img alt="Red running shoes, side '
+        'view" src="data:,">Red shoes</a>'
+        '<a href="/away"><img alt="" src="data:,">Away</a>'
+        '<p><img alt="Cats" role="presentation" src="data:,">'
+        'Cats</p>'
+        '<p><img alt="Dogs" hidden src="data:,">Dogs</p>'
+        '<p><span aria-hidden="true">'
+        '<img alt="Fish" src="data:,"></span>Fish</p>'
+        '<p><img alt="Birds" src="data:,">'
+        '<span aria-hidden="true">Birds</span></p>'
+        '<div><img alt="Bees" src="data:,">Bees</div>'
+        '</main>') == []

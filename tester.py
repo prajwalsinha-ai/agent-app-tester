@@ -3234,6 +3234,80 @@ CHECK_JS = """() => {
         'with the same meaning',
       element: tag, px: 0});
   });
+  // Presentation role conflict: role="presentation" or
+  // role="none" tells assistive technology to ignore an
+  // element's own semantics and read only its contents,
+  // which is right for a layout table or decorative
+  // wrapper. Browsers ignore that instruction, though,
+  // when the element can take focus or carries a global
+  // ARIA attribute such as aria-label or aria-live, so
+  // the element the author meant to hide is announced
+  // anyway (the axe presentation-role-conflict rule, a
+  // best practice supporting WCAG 1.3.1 and 4.1.2). A
+  // decorative image given tabindex="0", a layout table
+  // given an aria-label and a real <button> given
+  // role="none" are the usual cases; remove the focus
+  // or the attribute, or drop the presentational role
+  // if the element really is a control. An empty
+  // aria-label="" sets no name and passes, as do a
+  // disabled control (not focusable), a plain decorative
+  // element, and hidden elements. aria-hidden="true"
+  // removes the element outright, so it is left to the
+  // aria-hidden checks rather than counted here. One
+  // finding per conflicting element, naming the cause.
+  const globalAriaAttrs = [
+    'aria-atomic', 'aria-braillelabel',
+    'aria-brailleroledescription', 'aria-busy',
+    'aria-controls', 'aria-current', 'aria-describedby',
+    'aria-description', 'aria-details', 'aria-dropeffect',
+    'aria-errormessage', 'aria-flowto', 'aria-grabbed',
+    'aria-haspopup', 'aria-invalid', 'aria-keyshortcuts',
+    'aria-label', 'aria-labelledby', 'aria-live',
+    'aria-owns', 'aria-relevant', 'aria-roledescription'];
+  document.querySelectorAll('[role]').forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (role !== 'presentation' && role !== 'none') return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const globals = globalAriaAttrs.filter(attr =>
+      (el.getAttribute(attr) || '').trim());
+    const disabled = el.disabled === true;
+    const nativeFocusable = !disabled && (
+      ((tag === 'a' || tag === 'area') &&
+        el.hasAttribute('href')) ||
+      ['button', 'select', 'textarea', 'summary',
+       'iframe'].includes(tag) ||
+      (tag === 'input' &&
+        (el.getAttribute('type') || 'text').toLowerCase() !==
+          'hidden') ||
+      ((tag === 'audio' || tag === 'video') &&
+        el.hasAttribute('controls')) ||
+      el.isContentEditable);
+    const focusable = nativeFocusable ||
+      (!disabled && el.hasAttribute('tabindex'));
+    if (!globals.length && !focusable) return;
+    const causes = [];
+    if (focusable) causes.push('it can take keyboard focus');
+    if (globals.length) {
+      causes.push('it carries the global ARIA ' +
+        (globals.length === 1 ? 'attribute ' : 'attributes ') +
+        globals.join(', '));
+    }
+    findings.push({type: 'presentation-role-conflict',
+      severity: 'minor',
+      detail: '<' + tag + ' role="' + role + '"> is marked ' +
+        'presentational, so assistive technology should ' +
+        'ignore it, but ' + causes.join(' and ') + ', which ' +
+        'makes browsers ignore the role and announce it ' +
+        'anyway; remove the focus or attribute, or drop ' +
+        'role="' + role + '" if it is real content',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

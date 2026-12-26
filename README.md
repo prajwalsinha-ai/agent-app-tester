@@ -949,6 +949,21 @@ still no visible label; visible or visually hidden
 text and a descendant image's `alt` pass, as do layout
 tables and hidden or `aria-hidden` headers.
 
+The image-redundant-alt check flags an `<img>` whose
+`alt` text exactly repeats the text of the link, button,
+paragraph, list item or table cell around it, the axe
+`image-redundant-alt` rule (a minor best practice). A
+product photo with `alt="Red shoes"` inside a link that
+also says "Red shoes" is announced twice by a screen
+reader, once as the image and once as the text. Use
+`alt=""` if the image adds nothing beyond that text, or
+write alt text about something the visible text does not
+say. The match is exact apart from case and extra
+whitespace, so alt text that adds detail passes, as do
+an image that is the only content of its link (its alt
+is the link name), an empty alt, a presentational image,
+and hidden or `aria-hidden` images.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

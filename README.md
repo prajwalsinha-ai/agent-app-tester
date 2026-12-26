@@ -899,6 +899,25 @@ beside the tooltip and a data attribute a script
 copies in later do not name it. Hidden and
 `aria-hidden` tooltips pass.
 
+The presentation-role-conflict check flags an element
+with `role="presentation"` or `role="none"` that can
+take keyboard focus or carries a global ARIA attribute
+such as `aria-label` or `aria-live`, the axe
+`presentation-role-conflict` rule (a best practice
+supporting WCAG 1.3.1 and 4.1.2). The presentational
+role tells assistive technology to ignore the element's
+own semantics, as for a layout table or decorative
+wrapper, but browsers ignore that instruction when the
+element is focusable or globally labelled, so it is
+announced anyway; a decorative image given
+`tabindex="0"`, a layout table given an `aria-label`
+and a real `<button>` given `role="none"` are the usual
+cases. Remove the focus or the attribute, or drop the
+presentational role if the element really is a control.
+A plain decorative element, an empty `aria-label=""`, a
+disabled control and hidden elements pass, and
+`aria-hidden="true"` is left to the aria-hidden checks.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

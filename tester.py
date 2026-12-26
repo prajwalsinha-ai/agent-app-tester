@@ -3350,6 +3350,59 @@ CHECK_JS = """() => {
         'the intent is lost; ' + deprecatedRoles[role],
       element: tag, px: 0});
   });
+  // Empty table header: a <th> or role="columnheader" /
+  // role="rowheader" cell with no discernible text (the
+  // axe empty-table-header rule, a best practice
+  // supporting WCAG 1.3.1) leaves its row or column
+  // unlabelled, so a screen reader announces the data
+  // cells with no header context and sighted users get
+  // no label either. An empty corner or spacer cell
+  // marked up as <th>, and an icon-only header, are the
+  // usual causes. Visible or visually hidden text and
+  // a descendant image's alt count; an aria-label on
+  // the header alone does not, because there is still
+  // no visible label, and text inside an aria-hidden
+  // descendant is not announced. Headers removed from
+  // the accessibility tree (role presentation/none,
+  // hidden, aria-hidden, display:none), a <th> whose
+  // role overrides its header semantics, and layout
+  // tables pass. One finding per empty header.
+  document.querySelectorAll('th, [role]').forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    const isHeader = role === 'columnheader' ||
+      role === 'rowheader' ||
+      (tag === 'th' && (!role || role === 'columnheader' ||
+        role === 'rowheader'));
+    if (!isHeader) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const table = el.closest('table');
+    const tableRole = table ? (table.getAttribute('role') ||
+      '').trim().toLowerCase().split(/\s+/)[0] : '';
+    if (tableRole === 'presentation' ||
+        tableRole === 'none') return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll('[aria-hidden="true"]')
+      .forEach(n => n.remove());
+    if ((clone.textContent || '').trim()) return;
+    const imgAlt = Array.from(clone.querySelectorAll('img'))
+      .some(img => (img.getAttribute('alt') || '').trim());
+    if (imgAlt) return;
+    findings.push({type: 'empty-table-header',
+      severity: 'minor',
+      detail: '<' + tag + '> table header has no text, ' +
+        'so its row or column is unlabelled and a screen ' +
+        'reader announces the data cells with no header ' +
+        'context; add visible header text (an aria-label ' +
+        'alone is not a visible label), or change a ' +
+        'corner or spacer cell to a <td>',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

@@ -3595,3 +3595,58 @@ def test_plain_presentation_role_not_flagged(browser, tmp_path):
         '<span aria-hidden="true">'
         '<div role="none" aria-label="Icon">Four</div></span>'
         '</main>') == []
+
+
+def aria_deprecated_role_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Aria deprecated role page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-deprecated-role"]
+
+
+def test_deprecated_aria_role_is_flagged(browser, tmp_path):
+    # directory, doc-endnote and doc-biblioentry are
+    # retired roles; a modern fallback after the
+    # deprecated first token does not rescue it.
+    found = aria_deprecated_role_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<ul role="directory"><li>One</li></ul>'
+        '<div role="directory list">Two</div>'
+        '<section role="doc-endnotes"><p role="doc-endnote">'
+        'Note</p></section>'
+        '<section role="doc-bibliography">'
+        '<p role="doc-biblioentry">Book</p></section>'
+        '</main>')
+    assert len(found) == 4
+    assert all(f["severity"] == "minor" for f in found)
+    assert "directory" in found[0]["detail"]
+    assert "doc-endnotes" in found[2]["detail"]
+
+
+def test_modern_aria_role_not_flagged(browser, tmp_path):
+    # The modern replacements, a deprecated token after a
+    # modern first role, and hidden or aria-hidden
+    # elements pass.
+    assert aria_deprecated_role_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<nav aria-label="On this page"><ul><li>One</li>'
+        '</ul></nav>'
+        '<div role="list"><div role="listitem">Two</div></div>'
+        '<section role="doc-endnotes"><p>Note</p></section>'
+        '<section role="doc-bibliography"><p>Book</p>'
+        '</section>'
+        '<div role="list directory">Three</div>'
+        '<div role="directory" hidden>Four</div>'
+        '<span aria-hidden="true">'
+        '<div role="doc-endnote">Five</div></span>'
+        '</main>') == []

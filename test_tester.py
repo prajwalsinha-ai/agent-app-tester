@@ -3826,3 +3826,68 @@ def test_identical_links_to_same_place_not_flagged(browser, tmp_path):
         '<a href="/y" aria-hidden="true">Secret</a>'
         '<a href="/z">Secret</a>'
         '</main>') == []
+
+
+def multiple_labels_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Multiple labels page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+input,select,textarea{{font-size:16px;width:200px;height:44px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "form-field-multiple-labels"]
+
+
+def test_field_with_multiple_labels_flagged(browser, tmp_path):
+    # Two for/id labels, a wrapping label plus a for/id
+    # label, and the same label text twice all stitch
+    # into one announced name.
+    found = multiple_labels_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<label for="a">Email</label>'
+        '<label for="a">Work email</label>'
+        '<input id="a" type="email">'
+        '<label>City <input id="b" type="text"></label>'
+        '<label for="b">Town</label>'
+        '<label for="c">Name</label>'
+        '<label for="c">Name</label>'
+        '<textarea id="c"></textarea>'
+        '</main>')
+    assert len(found) == 3
+    assert all(f["severity"] == "minor" for f in found)
+    assert "Email" in found[0]["detail"]
+    assert "Work email" in found[0]["detail"]
+
+
+def test_field_with_one_label_not_flagged(browser, tmp_path):
+    # One label, an empty extra label, an aria-hidden
+    # extra label, an aria-label beside one label, and
+    # hidden or aria-hidden fields all pass.
+    assert multiple_labels_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<label for="a">Email</label>'
+        '<input id="a" type="email">'
+        '<label for="b">City</label><label for="b"></label>'
+        '<input id="b" type="text">'
+        '<label for="c">Name</label>'
+        '<span aria-hidden="true">'
+        '<label for="c">Full name</label></span>'
+        '<input id="c" type="text">'
+        '<label for="d">Phone</label>'
+        '<input id="d" type="tel" aria-label="Mobile">'
+        '<label for="e">Secret</label>'
+        '<label for="e">Hidden secret</label>'
+        '<input id="e" type="text" hidden>'
+        '<label for="f">Ghost</label>'
+        '<label for="f">Other ghost</label>'
+        '<span aria-hidden="true">'
+        '<input id="f" type="text"></span>'
+        '</main>') == []

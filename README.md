@@ -981,6 +981,21 @@ nav and footer "Home" link, passes, as do empty-name,
 hidden and `aria-hidden` links. One finding per
 duplicated name, naming every destination.
 
+The form-field-multiple-labels check flags a visible
+field tied to more than one `<label>` with real text,
+the axe `form-field-multiple-labels` rule (a minor
+best practice supporting WCAG 3.3.2). The field's name
+is stitched together from every label, so a screen
+reader announces the lot, repeated or conflicting, and
+clicking any label focuses the field. A wrapping label
+plus a `for`/`id` label is the usual accident. Keep one
+label per field and put extra guidance in
+`aria-describedby` text instead. An empty or
+`aria-hidden` extra label adds nothing to the name and
+passes, as do hidden and `aria-hidden` fields, and an
+`aria-label` beside a single `<label>` is left to other
+checks.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

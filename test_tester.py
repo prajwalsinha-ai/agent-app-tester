@@ -3951,3 +3951,60 @@ def test_frames_with_unique_titles_not_flagged(browser, tmp_path):
         'style="width:1px;height:1px"></iframe>'
         '<iframe title="Pixel" src="/s"></iframe>'
         '</main>') == []
+
+
+def video_caption_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Video captions page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+video{{width:200px;height:100px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "video-caption"]
+
+
+def test_video_without_captions_flagged(browser, tmp_path):
+    # No track at all, a subtitles-only track, and a
+    # captions track with no src all leave the viewer
+    # with no captions.
+    found = video_caption_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<video controls src="/tour.mp4"></video>'
+        '<video controls><source src="/talk.mp4">'
+        '<track kind="subtitles" src="/talk.en.vtt">'
+        '</video>'
+        '<video controls src="/demo.mp4">'
+        '<track kind="captions">'
+        '</video>'
+        '</main>')
+    assert len(found) == 3
+    assert all(f["severity"] == "major" for f in found)
+    assert "captions" in found[0]["detail"]
+
+
+def test_video_with_captions_not_flagged(browser, tmp_path):
+    # A captions track with a src, a muted autoplay
+    # background loop, hidden, aria-hidden and
+    # presentational videos, and a source-less video
+    # all pass.
+    assert video_caption_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<video controls src="/tour.mp4">'
+        '<track kind="captions" src="/tour.en.vtt">'
+        '</video>'
+        '<video muted autoplay loop src="/bg.mp4"></video>'
+        '<video controls src="/a.mp4" hidden></video>'
+        '<span aria-hidden="true">'
+        '<video controls src="/b.mp4"></video></span>'
+        '<video controls src="/c.mp4" '
+        'role="presentation"></video>'
+        '<video controls></video>'
+        '</main>') == []

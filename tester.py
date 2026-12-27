@@ -3524,6 +3524,48 @@ CHECK_JS = """() => {
         element: links[0].tag, px: 0});
     });
   })();
+  // Multiple labels: a field tied to more than one
+  // <label> (the axe form-field-multiple-labels rule,
+  // supporting WCAG 3.3.2) gets a name stitched together
+  // from every label, so a screen reader announces the
+  // lot, repeated or conflicting, and clicking any of
+  // them focuses the field. A wrapping label plus a
+  // for/id label is the usual accident. Keep one label
+  // per field and put extra guidance in aria-describedby
+  // text instead. Only labels with real text count, so
+  // an empty or aria-hidden extra label passes, as do
+  // hidden and aria-hidden fields. An aria-label beside
+  // one <label> is a different problem and passes here.
+  document.querySelectorAll('input, select, textarea')
+      .forEach(el => {
+    const type = (el.type || '').toLowerCase();
+    if (type === 'hidden') return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    if (el.closest('[hidden]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    const texts = Array.from(el.labels || [])
+      .filter(l => !l.closest('[aria-hidden="true"]'))
+      .map(l => (l.textContent || '').trim()
+        .replace(/\s+/g, ' '))
+      .filter(Boolean);
+    if (texts.length < 2) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'form-field-multiple-labels',
+      severity: 'minor',
+      detail: '<' + tag + (type && tag === 'input' ?
+        ' type="' + type + '"' : '') + '> has ' +
+        texts.length + ' labels (' +
+        texts.map(t => '"' + t.slice(0, 40) + '"')
+          .join(', ') + '), so its name is stitched ' +
+        'together from all of them; keep one label and ' +
+        'move extra guidance to aria-describedby text',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

@@ -3891,3 +3891,63 @@ def test_field_with_one_label_not_flagged(browser, tmp_path):
         '<span aria-hidden="true">'
         '<input id="f" type="text"></span>'
         '</main>') == []
+
+
+def frame_title_unique_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Frame titles page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+iframe{{width:200px;height:100px;border:0}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "frame-title-unique"]
+
+
+def test_frames_sharing_a_title_flagged(browser, tmp_path):
+    # Same title on different embeds, case and extra
+    # whitespace aside, and an aria-label name counts
+    # the same as a title.
+    found = frame_title_unique_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<iframe title="Video" src="/monday"></iframe>'
+        '<iframe title=" video " src="/tuesday"></iframe>'
+        '<iframe title="Video" src="/wednesday"></iframe>'
+        '<iframe aria-label="Map" src="/north"></iframe>'
+        '<iframe title="Map" src="/south"></iframe>'
+        '</main>')
+    assert len(found) == 2
+    assert all(f["severity"] == "major" for f in found)
+    assert "Video" in found[0]["detail"]
+    assert "/monday" in found[0]["detail"]
+
+
+def test_frames_with_unique_titles_not_flagged(browser, tmp_path):
+    # Distinct titles, the same embed repeated under
+    # one name, empty names, and hidden, aria-hidden,
+    # presentational or 1px tracking duplicates pass.
+    assert frame_title_unique_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<iframe title="Video: Monday" src="/monday"></iframe>'
+        '<iframe title="Video: Tuesday" src="/tuesday"></iframe>'
+        '<iframe title="Map" src="/map"></iframe>'
+        '<iframe title="Map" src="/map"></iframe>'
+        '<iframe src="/a"></iframe><iframe src="/b"></iframe>'
+        '<iframe title="Secret" src="/x" hidden></iframe>'
+        '<iframe title="Secret" src="/y" '
+        'aria-hidden="true"></iframe>'
+        '<iframe title="Secret" src="/z"></iframe>'
+        '<iframe title="Ghost" src="/p" '
+        'role="presentation"></iframe>'
+        '<iframe title="Ghost" src="/q"></iframe>'
+        '<iframe title="Pixel" src="/r" '
+        'style="width:1px;height:1px"></iframe>'
+        '<iframe title="Pixel" src="/s"></iframe>'
+        '</main>') == []

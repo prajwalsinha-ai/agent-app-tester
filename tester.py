@@ -3628,6 +3628,55 @@ CHECK_JS = """() => {
         element: frames[0].tag, px: 0});
     });
   })();
+  // Video captions: a visible <video> with no captions
+  // track (the axe video-caption rule, WCAG 1.2.2)
+  // leaves deaf and hard-of-hearing viewers, and anyone
+  // watching with the sound off, with no text version
+  // of the speech and meaningful sounds. Add a WebVTT
+  // file with <track kind="captions" src="..."> inside
+  // the video; a subtitles track alone does not count,
+  // because subtitles carry dialogue only, and a
+  // captions track with no src loads nothing. Whether
+  // a video actually has speech cannot be judged from
+  // the markup, so a muted autoplay loop with no
+  // controls (the usual silent background video),
+  // hidden, aria-hidden and presentational videos, and
+  // a video with no source at all pass. One finding
+  // per video.
+  document.querySelectorAll('video').forEach(el => {
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (role === 'presentation' || role === 'none') return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const hasSource = (el.getAttribute('src') || '').trim() ||
+      Array.from(el.querySelectorAll('source'))
+        .some(s => (s.getAttribute('src') || '').trim());
+    if (!hasSource) return;
+    if (el.muted && el.autoplay && el.loop &&
+        !el.controls) return;
+    const hasCaptions = Array.from(
+        el.querySelectorAll('track'))
+      .some(t => (t.getAttribute('kind') || '').trim()
+          .toLowerCase() === 'captions' &&
+        (t.getAttribute('src') || '').trim());
+    if (hasCaptions) return;
+    findings.push({type: 'video-caption',
+      severity: 'major',
+      detail: '<video> has no captions track, so ' +
+        'viewers who cannot hear it (or watch with the ' +
+        'sound off) miss the speech and meaningful ' +
+        'sounds; add <track kind="captions" ' +
+        'src="captions.vtt"> inside the video ' +
+        '(subtitles alone do not cover sound cues), ' +
+        'or mark a silent background video muted, ' +
+        'autoplay and loop with no controls',
+      element: 'video', px: 0});
+  });
   return findings;
 }"""
 

@@ -964,6 +964,23 @@ an image that is the only content of its link (its alt
 is the link name), an empty alt, a presentational image,
 and hidden or `aria-hidden` images.
 
+The identical-links-same-purpose check flags links that
+share one accessible name but go to different places,
+the axe `identical-links-same-purpose` rule (a minor
+best practice supporting WCAG 2.4.9). Repeated "Read
+more" links to different articles cannot be told apart
+in a screen reader's links list, or by a voice control
+user saying the name. Make each name specific to its
+destination, in the visible text or an `aria-label`
+starting with it. The name comes from `aria-label`,
+`aria-labelledby`, the link text plus a descendant
+image's `alt`, or a `title`, and names compare apart
+from case, extra whitespace and surrounding
+punctuation. The same name to the same place, as in a
+nav and footer "Home" link, passes, as do empty-name,
+hidden and `aria-hidden` links. One finding per
+duplicated name, naming every destination.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

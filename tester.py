@@ -3449,6 +3449,81 @@ CHECK_JS = """() => {
         'something the text does not say',
       element: 'img', px: 0});
   });
+  // Identical links, same purpose: two links with the
+  // same accessible name that go to different places
+  // (the axe identical-links-same-purpose rule, a minor
+  // best practice supporting WCAG 2.4.9) cannot be told
+  // apart in a screen reader's links list or by a voice
+  // control user saying the name. Repeated "Read more"
+  // links to different articles are the usual case: make
+  // each name specific to its destination, in the
+  // visible text or an aria-label starting with it. The
+  // name comes from aria-label, aria-labelledby pointing
+  // at real text, the link text plus descendant image
+  // alt, or a title. Names compare apart from case,
+  // extra whitespace and surrounding punctuation, and
+  // destinations compare as resolved URLs, so the same
+  // name to the same place (nav and footer "Home")
+  // passes. Empty-name links are left to control-name,
+  // and hidden, aria-hidden and presentational links
+  // pass. One finding per duplicated name.
+  (() => {
+    const norm = s => (s || '').trim().toLowerCase()
+      .replace(/\s+/g, ' ')
+      .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    const byName = new Map();
+    document.querySelectorAll('a[href], area[href]')
+        .forEach(el => {
+      const role = (el.getAttribute('role') || '').trim()
+        .toLowerCase().split(/\s+/)[0];
+      if (role === 'presentation' || role === 'none') return;
+      if (el.closest('[hidden]')) return;
+      if (el.closest('[aria-hidden="true"]')) return;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' ||
+          cs.visibility === 'collapse') return;
+      let name = (el.getAttribute('aria-label') || '').trim();
+      if (!name) {
+        const ids = (el.getAttribute('aria-labelledby') || '')
+          .trim().split(/\s+/).filter(Boolean);
+        name = ids.map(id => {
+          const target = document.getElementById(id);
+          return target ? (target.textContent || '').trim() : '';
+        }).filter(Boolean).join(' ');
+      }
+      if (!name) {
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll(
+            '[aria-hidden="true"], script, style')
+          .forEach(n => n.remove());
+        const alt = Array.from(clone.querySelectorAll(
+            'img, input[type="image"]'))
+          .map(img => (img.getAttribute('alt') || '').trim())
+          .filter(Boolean).join(' ');
+        name = ((clone.textContent || '').trim() + ' ' + alt)
+          .trim();
+      }
+      if (!name) name = (el.getAttribute('title') || '').trim();
+      const key = norm(name);
+      if (!key || !el.href) return;
+      if (!byName.has(key)) byName.set(key, []);
+      byName.get(key).push({name: name.trim(), href: el.href,
+        tag: el.tagName.toLowerCase()});
+    });
+    byName.forEach(links => {
+      const hrefs = [...new Set(links.map(l => l.href))];
+      if (hrefs.length < 2) return;
+      findings.push({type: 'identical-links-same-purpose',
+        severity: 'minor',
+        detail: links.length + ' links named "' +
+          links[0].name + '" go to different places (' +
+          hrefs.join(', ') + '), so they cannot be told ' +
+          'apart in a links list; make each name specific ' +
+          'to its destination, in the visible text or an ' +
+          'aria-label starting with it',
+        element: links[0].tag, px: 0});
+    });
+  })();
   return findings;
 }"""
 

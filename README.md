@@ -1011,6 +1011,21 @@ frame-title check), hidden, `aria-hidden` and
 presentational frames, and 1px tracking frames. One
 finding per duplicated name, naming every embed.
 
+The video-caption check flags a visible `<video>`
+with a source but no captions track, the axe
+`video-caption` rule (WCAG 1.2.2). Viewers who cannot
+hear it, or who watch with the sound off, miss the
+speech and meaningful sounds. Add a WebVTT file with
+`<track kind="captions" src="captions.vtt">` inside
+the video; a subtitles track alone does not count,
+because subtitles carry dialogue only, and a captions
+track with no `src` loads nothing. Whether a video
+actually has speech cannot be judged from the markup,
+so a muted autoplay loop with no controls (the usual
+silent background video) passes, as do hidden,
+`aria-hidden` and presentational videos and a video
+with no source. One finding per video.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

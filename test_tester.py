@@ -3770,3 +3770,59 @@ def test_image_alt_that_adds_detail_not_flagged(browser, tmp_path):
         '<span aria-hidden="true">Birds</span></p>'
         '<div><img alt="Bees" src="data:,">Bees</div>'
         '</main>') == []
+
+
+def identical_links_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Identical links page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "identical-links-same-purpose"]
+
+
+def test_identical_links_to_different_places_flagged(browser, tmp_path):
+    # Same name, different destinations: one finding per
+    # duplicated name. Case, extra whitespace and trailing
+    # punctuation do not save it, and an image alt name
+    # counts the same as link text.
+    found = identical_links_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<a href="/cats">Read more</a>'
+        '<a href="/dogs">read  more!</a>'
+        '<a href="/fish">Read more</a>'
+        '<a href="/red"><img alt="View product" src="data:,"></a>'
+        '<a href="/blue"><img alt="View product" src="data:,"></a>'
+        '</main>')
+    assert len(found) == 2
+    assert all(f["severity"] == "minor" for f in found)
+    assert "Read more" in found[0]["detail"]
+    assert "/cats" in found[0]["detail"]
+
+
+def test_identical_links_to_same_place_not_flagged(browser, tmp_path):
+    # Same name to the same destination, distinct
+    # aria-labels, an aria-labelledby name, empty-name
+    # links, and hidden or aria-hidden duplicates pass.
+    assert identical_links_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<a href="/home">Home</a><a href="/home">Home</a>'
+        '<a href="/cats" aria-label="Read more about cats">'
+        'Read more</a>'
+        '<a href="/dogs" aria-label="Read more about dogs">'
+        'Read more</a>'
+        '<span id="fish">Read more about fish</span>'
+        '<a href="/fish" aria-labelledby="fish">Read more</a>'
+        '<a href="/a"></a><a href="/b"></a>'
+        '<a href="/x" hidden>Secret</a>'
+        '<a href="/y" aria-hidden="true">Secret</a>'
+        '<a href="/z">Secret</a>'
+        '</main>') == []

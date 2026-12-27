@@ -3566,6 +3566,68 @@ CHECK_JS = """() => {
         'move extra guidance to aria-describedby text',
       element: tag, px: 0});
   });
+  // Unique frame titles: two frames with the same
+  // accessible name (the axe frame-title-unique rule,
+  // WCAG 4.1.2) cannot be told apart in a screen
+  // reader's frames list, so a page with three embeds
+  // all called "Video" forces the user to enter each
+  // one to find the right content. Make each title
+  // specific to what that frame contains. The name
+  // comes from aria-label, aria-labelledby pointing
+  // at real text, or the title attribute, and names
+  // compare apart from case and extra whitespace.
+  // The same embed repeated under one name passes, as
+  // do empty names (left to frame-title), hidden,
+  // aria-hidden and presentational frames, and 1px
+  // tracking frames. One finding per duplicated name.
+  (() => {
+    const byName = new Map();
+    document.querySelectorAll('iframe, frame').forEach(el => {
+      const role = (el.getAttribute('role') || '').trim()
+        .toLowerCase().split(/\s+/)[0];
+      if (role === 'presentation' || role === 'none') return;
+      if (el.closest('[hidden]')) return;
+      if (el.closest('[aria-hidden="true"]')) return;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' ||
+          cs.visibility === 'hidden' ||
+          cs.visibility === 'collapse') return;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1) return;
+      let name = (el.getAttribute('aria-label') || '').trim();
+      if (!name) {
+        const ids = (el.getAttribute('aria-labelledby') || '')
+          .trim().split(/\s+/).filter(Boolean);
+        name = ids.map(id => {
+          const target = document.getElementById(id);
+          return target ? (target.textContent || '').trim() : '';
+        }).filter(Boolean).join(' ');
+      }
+      if (!name) name = (el.getAttribute('title') || '').trim();
+      const key = name.toLowerCase().replace(/\s+/g, ' ');
+      if (!key) return;
+      const src = el.getAttribute('srcdoc') !== null ?
+        'srcdoc:' + el.getAttribute('srcdoc') :
+        (el.src || '');
+      if (!byName.has(key)) byName.set(key, []);
+      byName.get(key).push({name: name.replace(/\s+/g, ' '),
+        src: src, tag: el.tagName.toLowerCase()});
+    });
+    byName.forEach(frames => {
+      const srcs = [...new Set(frames.map(f => f.src))];
+      if (srcs.length < 2) return;
+      findings.push({type: 'frame-title-unique',
+        severity: 'major',
+        detail: frames.length + ' frames share the title "' +
+          frames[0].name + '" but embed different content (' +
+          srcs.map(s => s.startsWith('srcdoc:') ?
+            'inline srcdoc' : s).join(', ') +
+          '), so they cannot be told apart in a frames ' +
+          'list; make each title specific to what that ' +
+          'frame contains',
+        element: frames[0].tag, px: 0});
+    });
+  })();
   return findings;
 }"""
 

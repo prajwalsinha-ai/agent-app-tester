@@ -996,6 +996,21 @@ passes, as do hidden and `aria-hidden` fields, and an
 `aria-label` beside a single `<label>` is left to other
 checks.
 
+The frame-title-unique check flags frames that share
+one accessible name but embed different content, the
+axe `frame-title-unique` rule (WCAG 4.1.2). Three
+embeds all called "Video" cannot be told apart in a
+screen reader's frames list, so the user has to enter
+each one to find the right content. Make each title
+specific to what that frame contains. The name comes
+from `aria-label`, `aria-labelledby`, or the `title`
+attribute, and names compare apart from case and
+extra whitespace. The same embed repeated under one
+name passes, as do empty names (left to the
+frame-title check), hidden, `aria-hidden` and
+presentational frames, and 1px tracking frames. One
+finding per duplicated name, naming every embed.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

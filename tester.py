@@ -3777,6 +3777,40 @@ CHECK_JS = """() => {
         'or a badge, and say any urgency in words',
       element: 'blink', px: 0});
   });
+  // Server-side image map: a visible <img ismap>
+  // inside a link (the axe server-side-image-map
+  // rule, WCAG 2.1.1) sends the x and y coordinates
+  // of a mouse click to the server, which decides
+  // where to go. A keyboard cannot pick a spot on
+  // the picture, and no region has a name a screen
+  // reader or voice control can target. Replace it
+  // with plain links, or a client-side map: usemap
+  // on the image plus a <map> whose <area> elements
+  // each carry href and alt. An ismap image with no
+  // enclosing link is inert, and hidden, aria-hidden
+  // and display:none maps pass, since nothing there
+  // is reachable. One finding per image.
+  document.querySelectorAll('img[ismap]').forEach(el => {
+    if (!el.closest('a[href]')) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const alt = (el.getAttribute('alt') || '').trim()
+      .replace(/\s+/g, ' ');
+    findings.push({type: 'server-side-image-map',
+      severity: 'minor',
+      detail: '<img ismap>' + (alt ?
+        ' ("' + alt.slice(0, 40) + '")' : '') +
+        ' inside a link sends click coordinates to ' +
+        'the server, so keyboard users cannot pick a ' +
+        'region and no region has a name; replace it ' +
+        'with plain links, or a client-side map using ' +
+        'usemap and <area> elements with href and alt',
+      element: 'img', px: 0});
+  });
   return findings;
 }"""
 

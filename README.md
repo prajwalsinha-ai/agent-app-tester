@@ -1026,6 +1026,23 @@ silent background video) passes, as do hidden,
 `aria-hidden` and presentational videos and a video
 with no source. One finding per video.
 
+The no-autoplay-audio check flags an `<audio>` or
+`<video>` that autoplays sound with no controls, the
+axe `no-autoplay-audio` rule (WCAG 1.4.2). It talks
+over a screen reader and the visitor has no way to
+stop or mute it. Remove `autoplay` and let the
+visitor press play, mute a background video, keep
+unavoidable autoplay sound to 3 seconds or less
+without looping, or add `controls`. A muted or
+zero-volume element, one with controls, one with no
+source, and a known clip of 3 seconds or less that
+does not loop pass. A loop plays forever, so it is
+flagged however short the clip is, and an unknown
+duration is flagged because the markup alone cannot
+show the sound stops in time. Hidden media still
+makes sound, so it is not skipped. One finding per
+element.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

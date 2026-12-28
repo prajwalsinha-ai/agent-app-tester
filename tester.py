@@ -3677,6 +3677,42 @@ CHECK_JS = """() => {
         'autoplay and loop with no controls',
       element: 'video', px: 0});
   });
+  // Autoplay audio: an <audio> or <video> that starts
+  // playing sound on its own with no controls (the axe
+  // no-autoplay-audio rule, WCAG 1.4.2) talks over a
+  // screen reader and gives the visitor no way to stop
+  // or mute it. Let the visitor press play, keep any
+  // unavoidable autoplay sound to 3 seconds or less
+  // without looping, or add controls. A muted or
+  // zero-volume element, one with controls, one with
+  // no source, and a known clip of 3 seconds or less
+  // that does not loop pass. A loop plays forever, so
+  // it is flagged however short the clip is, and an
+  // unknown duration is flagged because the markup
+  // alone cannot show the sound stops in time. Hidden
+  // media still makes sound, so it is not skipped.
+  // One finding per element.
+  document.querySelectorAll('audio, video').forEach(el => {
+    if (!el.autoplay || el.controls) return;
+    if (el.muted || el.volume === 0) return;
+    const hasSource = (el.getAttribute('src') || '').trim() ||
+      Array.from(el.querySelectorAll('source'))
+        .some(src => (src.getAttribute('src') || '').trim());
+    if (!hasSource) return;
+    if (!el.loop && isFinite(el.duration) &&
+        el.duration <= 3) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'no-autoplay-audio',
+      severity: 'major',
+      detail: '<' + tag + '> autoplays sound with no ' +
+        'controls, so it talks over a screen reader ' +
+        'and the visitor cannot stop or mute it; ' +
+        'remove autoplay and let the visitor press ' +
+        'play, mute a background video, keep autoplay ' +
+        'sound to 3 seconds or less without looping, ' +
+        'or add controls',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

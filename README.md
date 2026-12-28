@@ -1072,6 +1072,21 @@ say any urgency in words. Hidden, `aria-hidden` and
 in front of the visitor. One finding per blink,
 quoting its text when it has any.
 
+The server-side-image-map check flags a visible
+`<img ismap>` inside a link, the axe
+`server-side-image-map` rule (WCAG 2.1.1). Clicking
+it sends the x and y coordinates to the server,
+which decides where to go, so a keyboard cannot
+pick a spot on the picture and no region has a name
+a screen reader or voice control can target.
+Replace it with plain links, or a client-side map:
+`usemap` on the image plus a `<map>` whose `<area>`
+elements each carry `href` and `alt`. An `ismap`
+image with no enclosing link is inert, and hidden,
+`aria-hidden` and `display:none` maps pass. One
+finding per image, quoting its `alt` when it has
+any.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

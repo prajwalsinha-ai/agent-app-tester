@@ -3746,6 +3746,37 @@ CHECK_JS = """() => {
         'prefers-reduced-motion',
       element: 'marquee', px: 0});
   });
+  // Blink: a visible <blink> (the axe blink rule,
+  // WCAG 2.2.2) is deprecated markup whose only job
+  // was flashing text on and off with no way to
+  // pause, stop or hide it. Modern browsers show it
+  // as static text, but the tag still signals an
+  // intent to flash, and any environment that honours
+  // it makes the line hard to read and pulls focus
+  // from everything beside it. Show the emphasis
+  // statically instead, with bold text, a border or
+  // a badge, and say urgency in words. Hidden and
+  // aria-hidden blinks pass, since nothing flashes
+  // in front of the visitor. One finding per blink.
+  document.querySelectorAll('blink').forEach(el => {
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const text = (el.textContent || '').trim()
+      .replace(/\s+/g, ' ');
+    findings.push({type: 'blink',
+      severity: 'major',
+      detail: '<blink>' + (text ?
+        ' ("' + text.slice(0, 40) + '")' : '') +
+        ' is deprecated flashing-text markup with no ' +
+        'way to pause, stop or hide it; show the ' +
+        'emphasis statically with bold text, a border ' +
+        'or a badge, and say any urgency in words',
+      element: 'blink', px: 0});
+  });
   return findings;
 }"""
 

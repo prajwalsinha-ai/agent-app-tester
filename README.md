@@ -1043,6 +1043,21 @@ show the sound stops in time. Hidden media still
 makes sound, so it is not skipped. One finding per
 element.
 
+The marquee check flags a visible `<marquee>`, the
+axe `marquee` rule (WCAG 2.2.2). It scrolls its
+content on its own and gives the visitor no way to
+pause, stop or hide it, so slow readers and screen
+magnifier users never see the whole line at once.
+None of its attributes (`scrollamount`,
+`scrolldelay`, `behavior`, `direction`) add user
+control. Show the content as static text, or use a
+CSS animation with a visible pause control that
+respects `prefers-reduced-motion`. Hidden,
+`aria-hidden` and `display:none` marquees pass,
+since nothing scrolls in front of the visitor. One
+finding per marquee, quoting its text when it has
+any.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

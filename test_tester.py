@@ -4069,3 +4069,52 @@ def test_autoplay_sound_with_a_way_out_not_flagged(browser, tmp_path):
         '<audio autoplay></audio>'
         f'<audio autoplay src="{short}"></audio>'
         '</main>') == []
+
+
+def marquee_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Marquee page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "marquee"]
+
+
+def test_visible_marquee_flagged(browser, tmp_path):
+    # A plain marquee, one with scrolling attributes,
+    # and an empty one all scroll (or would scroll)
+    # with no pause, stop or hide control.
+    found = marquee_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<marquee>Platform 2 closed for repairs</marquee>'
+        '<marquee behavior="alternate" scrollamount="2">'
+        'Slow still scrolls</marquee>'
+        '<marquee></marquee>'
+        '</main>')
+    assert len(found) == 3
+    assert all(f["severity"] == "major" for f in found)
+    assert "Platform 2" in found[0]["detail"]
+    assert "pause" in found[0]["detail"]
+
+
+def test_static_text_and_hidden_marquee_not_flagged(
+        browser, tmp_path):
+    # Static text, and hidden, aria-hidden and
+    # display:none marquees, put nothing scrolling in
+    # front of the visitor.
+    assert marquee_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<p>Platform 2 closed for repairs</p>'
+        '<marquee hidden>Hidden</marquee>'
+        '<span aria-hidden="true">'
+        '<marquee>Decorative copy</marquee></span>'
+        '<marquee style="display:none">Gone</marquee>'
+        '</main>') == []

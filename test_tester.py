@@ -4008,3 +4008,64 @@ def test_video_with_captions_not_flagged(browser, tmp_path):
         'role="presentation"></video>'
         '<video controls></video>'
         '</main>') == []
+
+
+def autoplay_audio_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Autoplay audio page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+video{{width:200px;height:100px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "no-autoplay-audio"]
+
+
+def test_autoplay_sound_without_controls_flagged(browser, tmp_path):
+    # Autoplaying audio, a looping video, and hidden
+    # autoplaying audio all make sound the visitor
+    # cannot stop.
+    found = autoplay_audio_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<audio autoplay src="/jingle.mp3"></audio>'
+        '<video autoplay loop><source src="/tour.mp4">'
+        '<track kind="captions" src="/tour.en.vtt">'
+        '</video>'
+        '<audio autoplay src="/hidden.mp3" hidden></audio>'
+        '</main>')
+    assert len(found) == 3
+    assert all(f["severity"] == "major" for f in found)
+    assert "controls" in found[0]["detail"]
+
+
+def test_autoplay_sound_with_a_way_out_not_flagged(browser, tmp_path):
+    # Controls, muted, no autoplay, no source, and a
+    # known one-second clip that does not loop pass.
+    import base64
+    import io
+    import wave
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(1)
+        wav.setframerate(8000)
+        wav.writeframes(bytes([128]) * 8000)
+    short = "data:audio/wav;base64," + base64.b64encode(
+        buf.getvalue()).decode()
+    assert autoplay_audio_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<audio autoplay controls src="/a.mp3"></audio>'
+        '<video autoplay muted loop src="/bg.mp4">'
+        '<track kind="captions" src="/bg.en.vtt"></video>'
+        '<audio controls src="/b.mp3"></audio>'
+        '<audio autoplay></audio>'
+        f'<audio autoplay src="{short}"></audio>'
+        '</main>') == []

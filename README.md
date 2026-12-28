@@ -1058,6 +1058,20 @@ since nothing scrolls in front of the visitor. One
 finding per marquee, quoting its text when it has
 any.
 
+The blink check flags a visible `<blink>`, the axe
+`blink` rule (WCAG 2.2.2). It is deprecated markup
+whose only job was flashing text on and off with no
+way to pause, stop or hide it. Modern browsers show
+it as static text, but the tag still signals an
+intent to flash, and any environment that honours
+it makes the line hard to read and pulls focus from
+everything beside it. Show the emphasis statically
+instead, with bold text, a border or a badge, and
+say any urgency in words. Hidden, `aria-hidden` and
+`display:none` blinks pass, since nothing flashes
+in front of the visitor. One finding per blink,
+quoting its text when it has any.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

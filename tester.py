@@ -3713,6 +3713,39 @@ CHECK_JS = """() => {
         'or add controls',
       element: tag, px: 0});
   });
+  // Marquee: a visible <marquee> (the axe marquee
+  // rule, WCAG 2.2.2) scrolls its content on its own
+  // and gives the visitor no way to pause, stop or
+  // hide it, so slow readers and screen magnifier
+  // users never see the whole line at once. None of
+  // its attributes (scrollamount, scrolldelay,
+  // behavior, direction) add user control. Show the
+  // content as static text, or use a CSS animation
+  // with a visible pause control that respects
+  // prefers-reduced-motion. Hidden and aria-hidden
+  // marquees pass, since nothing scrolls in front of
+  // the visitor. One finding per marquee.
+  document.querySelectorAll('marquee').forEach(el => {
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const text = (el.textContent || '').trim()
+      .replace(/\s+/g, ' ');
+    findings.push({type: 'marquee',
+      severity: 'major',
+      detail: '<marquee>' + (text ?
+        ' ("' + text.slice(0, 40) + '")' : '') +
+        ' scrolls content with no way to pause, stop ' +
+        'or hide it, so slow readers and magnifier ' +
+        'users cannot read the whole line; show it as ' +
+        'static text, or use an animation with a ' +
+        'visible pause control that respects ' +
+        'prefers-reduced-motion',
+      element: 'marquee', px: 0});
+  });
   return findings;
 }"""
 

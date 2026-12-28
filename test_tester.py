@@ -4164,3 +4164,54 @@ def test_static_emphasis_and_hidden_blink_not_flagged(
         '<blink>Decorative copy</blink></span>'
         '<blink style="display:none">Gone</blink>'
         '</main>') == []
+
+
+def server_side_image_map_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Image map page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "server-side-image-map"]
+
+
+def test_server_side_image_map_flagged(browser, tmp_path):
+    # An ismap image inside a link sends click
+    # coordinates to the server; a second one with
+    # no alt is flagged too.
+    found = server_side_image_map_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<a href="/nav.map"><img ismap src="nav.png" '
+        'alt="Site navigation"></a>'
+        '<a href="/other.map"><img ismap src="o.png"></a>'
+        '</main>')
+    assert len(found) == 2
+    assert all(f["severity"] == "minor" for f in found)
+    assert "Site navigation" in found[0]["detail"]
+    assert "client-side" in found[0]["detail"]
+
+
+def test_client_side_and_hidden_image_maps_not_flagged(
+        browser, tmp_path):
+    # A client-side usemap with named areas, an
+    # ismap image with no enclosing link, and
+    # hidden or display:none maps pass.
+    assert server_side_image_map_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<img usemap="#nav" src="nav.png" alt="Site navigation">'
+        '<map name="nav">'
+        '<area shape="rect" coords="0,0,50,50" '
+        'href="/home" alt="Home"></map>'
+        '<img ismap src="loose.png" alt="Loose">'
+        '<a href="/h.map"><img ismap hidden src="h.png"></a>'
+        '<a href="/g.map">'
+        '<img ismap style="display:none" src="g.png"></a>'
+        '</main>') == []

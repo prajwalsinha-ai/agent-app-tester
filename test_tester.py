@@ -4118,3 +4118,49 @@ def test_static_text_and_hidden_marquee_not_flagged(
         '<marquee>Decorative copy</marquee></span>'
         '<marquee style="display:none">Gone</marquee>'
         '</main>') == []
+
+
+def blink_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Blink page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "blink"]
+
+
+def test_visible_blink_flagged(browser, tmp_path):
+    # A blink with text and an empty one are both
+    # deprecated flashing markup with no control.
+    found = blink_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<p><blink>Sale ends today</blink></p>'
+        '<blink></blink>'
+        '</main>')
+    assert len(found) == 2
+    assert all(f["severity"] == "major" for f in found)
+    assert "Sale ends today" in found[0]["detail"]
+    assert "statically" in found[0]["detail"]
+
+
+def test_static_emphasis_and_hidden_blink_not_flagged(
+        browser, tmp_path):
+    # Bold static emphasis, and hidden, aria-hidden
+    # and display:none blinks, flash nothing in
+    # front of the visitor.
+    assert blink_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<p><strong>Sale ends today</strong></p>'
+        '<blink hidden>Hidden</blink>'
+        '<span aria-hidden="true">'
+        '<blink>Decorative copy</blink></span>'
+        '<blink style="display:none">Gone</blink>'
+        '</main>') == []

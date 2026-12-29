@@ -1120,6 +1120,22 @@ pass, as do hidden, `aria-hidden`, `display:none`,
 muted and source-less audio. One finding per audio
 element.
 
+The table-duplicate-name check flags a `<table>`
+whose obsolete `summary` attribute repeats its
+`<caption>` word for word, the axe
+`table-duplicate-name` rule (a best practice, not
+a WCAG requirement). The caption is the visible
+title and the summary was meant to add how the
+table is laid out, so a screen reader announcing
+both says the same title twice. Drop the repeated
+`summary`, or put any real extra help in visible
+text linked with `aria-describedby`. Letter case
+and extra whitespace do not make the two
+different. A caption or summary on its own,
+different texts, and hidden, `aria-hidden` and
+`display:none` tables pass. One finding per table,
+quoting the repeated title.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

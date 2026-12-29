@@ -4375,3 +4375,63 @@ def test_table_without_duplicate_name_not_flagged(
             '<tr><td>January</td></tr></table></main>'):
         assert table_duplicate_name_findings(
             browser, tmp_path, body) == [], body
+
+
+def table_fake_caption_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Table page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "table-fake-caption"]
+
+
+def test_table_fake_caption_flagged(browser, tmp_path):
+    # A td and a th each spanning every column in
+    # the first row, with no caption, both fake it.
+    found = table_fake_caption_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<table><tr><td colspan="2">Monthly sales</td></tr>'
+        '<tr><th>Month</th><th>Total</th></tr>'
+        '<tr><td>January</td><td>10</td></tr></table>'
+        '<table><tr><th colspan="3">Shipping costs</th></tr>'
+        '<tr><td>Goa</td><td>5</td><td>2</td></tr></table>'
+        '</main>')
+    assert len(found) == 2
+    assert all(f["severity"] == "major" for f in found)
+    assert "Monthly sales" in found[0]["detail"]
+
+
+def test_table_without_fake_caption_not_flagged(
+        browser, tmp_path):
+    # A real caption, a partial span, a one-column
+    # table, a layout table and a hidden table pass.
+    for body in (
+            '<main><h1>Site</h1>'
+            '<table><caption>Monthly sales</caption>'
+            '<tr><td colspan="2">January</td></tr>'
+            '<tr><td>Month</td><td>Total</td></tr>'
+            '</table></main>',
+            '<main><h1>Site</h1>'
+            '<table><tr><td colspan="2">Group</td></tr>'
+            '<tr><td>a</td><td>b</td><td>c</td></tr>'
+            '</table>'
+            '<table><tr><td>Only column</td></tr>'
+            '<tr><td>January</td></tr></table></main>',
+            '<main><h1>Site</h1>'
+            '<table role="presentation">'
+            '<tr><td colspan="2">Layout</td></tr>'
+            '<tr><td>a</td><td>b</td></tr></table>'
+            '<table hidden>'
+            '<tr><td colspan="2">Hidden</td></tr>'
+            '<tr><td>a</td><td>b</td></tr></table>'
+            '</main>'):
+        assert table_fake_caption_findings(
+            browser, tmp_path, body) == [], body

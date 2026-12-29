@@ -3811,6 +3811,39 @@ CHECK_JS = """() => {
         'usemap and <area> elements with href and alt',
       element: 'img', px: 0});
   });
+  // Language mismatch: an <html> carrying both lang
+  // and xml:lang with different base languages (the
+  // axe html-xml-lang-mismatch rule, WCAG 3.1.1)
+  // gives tools conflicting answers about the page
+  // language, usually a fossil from an XHTML template
+  // where one attribute was updated and the other
+  // was not. Which one wins depends on how the page
+  // was parsed, so a screen reader may pick the
+  // wrong voice and pronunciation. Set both to the
+  // page's real language, or drop xml:lang on an
+  // HTML5 page, where lang alone is enough. Only
+  // the base language must agree: lang="en-US" with
+  // xml:lang="en-GB" passes. A page with only one
+  // of the two, and a malformed value, are left to
+  // the html-lang check above. One finding per page.
+  const xmlLang = (doc.getAttribute('xml:lang') || '')
+    .trim();
+  const langTag = /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$/;
+  if (lang && xmlLang && langTag.test(lang) &&
+      langTag.test(xmlLang) &&
+      lang.split('-')[0].toLowerCase() !==
+        xmlLang.split('-')[0].toLowerCase()) {
+    findings.push({type: 'html-xml-lang-mismatch',
+      severity: 'minor',
+      detail: '<html lang="' + lang.slice(0, 40) +
+        '" xml:lang="' + xmlLang.slice(0, 40) +
+        '"> names two different base languages, so ' +
+        'tools disagree about the page language and ' +
+        'a screen reader may use the wrong voice; ' +
+        'set both to the page language, or drop ' +
+        'xml:lang on an HTML5 page',
+      element: 'html', px: 0});
+  }
   return findings;
 }"""
 

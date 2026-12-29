@@ -35,8 +35,10 @@ roles holding none of the child roles they require, and
 ARIA state attributes on roles that do not support them,
 naming attributes on roles that prohibit being named, and
 controls whose accessible name does not contain their
-visible text, and disclosure summaries with no
-accessible name.
+visible text, disclosure summaries with no
+accessible name, and tables whose title is faked
+with a first-row cell spanning every column
+instead of a caption element.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -3946,6 +3948,59 @@ CHECK_JS = """() => {
         'twice; drop the obsolete summary attribute, ' +
         'or put real extra help in visible text ' +
         'linked with aria-describedby',
+      element: 'table', px: 0});
+  });
+  // Table fake caption: a data table with no
+  // <caption> whose first row is a single cell
+  // spanning every column (the axe
+  // table-fake-caption rule, WCAG 1.3.1) uses a
+  // data or header cell as its title. It looks
+  // like a caption, but a screen reader reads it
+  // as part of the first row and never announces
+  // it as the table's name. Move the text into a
+  // <caption> as the first child of the table and
+  // delete the row. A real caption, a cell that
+  // spans only some columns, a one-column or
+  // one-row table, a layout table (role
+  // presentation or none), an empty spanning
+  // cell, and hidden, aria-hidden and
+  // display:none tables pass. One finding per
+  // table, quoting the faked title.
+  document.querySelectorAll('table').forEach(el => {
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const role = (el.getAttribute('role') || '')
+      .trim().toLowerCase();
+    if (role === 'presentation' || role === 'none') return;
+    if (el.querySelector(':scope > caption')) return;
+    const rows = Array.from(el.rows || []);
+    if (rows.length < 2) return;
+    const span = cell => Math.max(1,
+      parseInt(cell.getAttribute('colspan'), 10) || 1);
+    const columns = Math.max(...rows.map(row =>
+      Array.from(row.cells).reduce(
+        (total, cell) => total + span(cell), 0)));
+    if (columns < 2) return;
+    const firstCells = Array.from(rows[0].cells);
+    if (firstCells.length !== 1) return;
+    if (span(firstCells[0]) < columns) return;
+    const title = (firstCells[0].textContent || '')
+      .trim().replace(/\s+/g, ' ');
+    if (!title) return;
+    findings.push({type: 'table-fake-caption',
+      severity: 'major',
+      detail: '<table> fakes its caption with a ' +
+        'first-row cell spanning all ' + columns +
+        ' columns ("' + title.slice(0, 40) + '"), ' +
+        'so a screen reader reads the title as a ' +
+        'data cell instead of announcing it as the ' +
+        'table name; move the text into a ' +
+        '<caption> as the first child of the table ' +
+        'and delete the row',
       element: 'table', px: 0});
   });
   return findings;

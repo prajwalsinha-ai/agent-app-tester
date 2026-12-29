@@ -1136,6 +1136,21 @@ different texts, and hidden, `aria-hidden` and
 `display:none` tables pass. One finding per table,
 quoting the repeated title.
 
+The table-fake-caption check flags a data table
+with no `<caption>` whose first row is one cell
+spanning every column, the axe
+`table-fake-caption` rule (WCAG 1.3.1). The merged
+cell looks like a title, but a screen reader reads
+it as part of the first row and never announces it
+as the table's name. Move the text into a
+`<caption>` as the first child of the table and
+delete the row. A real caption, a cell spanning
+only some columns, a one-column or one-row table,
+a layout table (`role="presentation"` or `"none"`),
+an empty spanning cell, and hidden, `aria-hidden`
+and `display:none` tables pass. One finding per
+table, quoting the faked title.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

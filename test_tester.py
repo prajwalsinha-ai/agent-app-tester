@@ -4255,3 +4255,62 @@ def test_matching_base_language_not_flagged(browser, tmp_path):
                   'lang="english" xml:lang="fr"'):
         assert html_xml_lang_mismatch_findings(
             browser, tmp_path, attrs) == [], attrs
+
+
+def audio_caption_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Audio page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "audio-caption"]
+
+
+def test_audio_without_captions_or_transcript_flagged(
+        browser, tmp_path):
+    # A plain audio file and one with only a
+    # subtitles track both leave deaf listeners
+    # with nothing.
+    found = audio_caption_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<audio controls src="interview.mp3"></audio>'
+        '<audio controls><source src="talk.mp3">'
+        '<track kind="subtitles" src="talk.vtt">'
+        '</audio></main>')
+    assert len(found) == 2
+    assert all(f["severity"] == "major" for f in found)
+    assert "transcript" in found[0]["detail"]
+
+
+def test_audio_with_captions_or_transcript_not_flagged(
+        browser, tmp_path):
+    # A captions track, a transcript link, a
+    # described-by transcript, and hidden, muted or
+    # source-less audio all pass.
+    for body in (
+            '<main><h1>Site</h1>'
+            '<audio controls src="a.mp3">'
+            '<track kind="captions" src="a.vtt">'
+            '</audio></main>',
+            '<main><h1>Site</h1>'
+            '<audio controls src="a.mp3"></audio>'
+            '<a href="a-transcript.html">Transcript</a>'
+            '</main>',
+            '<main><h1>Site</h1>'
+            '<audio controls src="a.mp3" '
+            'aria-describedby="words"></audio>'
+            '<p id="words">Presenter: welcome.</p>'
+            '</main>',
+            '<main><h1>Site</h1>'
+            '<audio controls hidden src="a.mp3"></audio>'
+            '<audio controls muted src="b.mp3"></audio>'
+            '<audio controls></audio></main>'):
+        assert audio_caption_findings(
+            browser, tmp_path, body) == [], body

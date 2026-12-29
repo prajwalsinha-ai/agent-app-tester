@@ -1103,6 +1103,23 @@ only one of the two attributes and a malformed
 value, which the html-lang check already covers.
 One finding per page, quoting both values.
 
+The audio-caption check flags an `<audio>` with a
+source but no captions track and no transcript on
+the page, the axe `audio-caption` rule (WCAG
+1.2.1). Sound is the whole content, so listeners
+who cannot hear it get nothing. Browsers do not
+render captions for audio-only media, so a
+transcript on the page or linked from it is the
+fix that helps most; a captions track with a `src`
+also counts, while a subtitles track alone does
+not, as it carries dialogue only. A transcript
+link, button or summary, an element whose id or
+class names it a transcript with text inside, or
+an `aria-describedby` pointing at real text all
+pass, as do hidden, `aria-hidden`, `display:none`,
+muted and source-less audio. One finding per audio
+element.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

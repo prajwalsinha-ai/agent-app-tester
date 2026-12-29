@@ -3908,6 +3908,46 @@ CHECK_JS = """() => {
         'sound cues)',
       element: 'audio', px: 0});
   });
+  // Table duplicate name: a <table> whose summary
+  // attribute repeats its <caption> word for word
+  // (the axe table-duplicate-name rule, a best
+  // practice) makes a screen reader announce the
+  // same title twice. The caption is the visible
+  // title; summary, now obsolete in HTML, was meant
+  // to add how the table is laid out. Drop the
+  // repeated summary, or move any real extra help
+  // into visible text linked with aria-describedby.
+  // Letter case and extra whitespace do not make
+  // the two different. A caption or summary on its
+  // own, different texts, and hidden, aria-hidden
+  // and display:none tables pass. One finding per
+  // table, quoting the repeated title.
+  document.querySelectorAll('table[summary]')
+      .forEach(el => {
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const norm = text => (text || '').trim()
+      .replace(/\s+/g, ' ').toLowerCase();
+    const summary = norm(el.getAttribute('summary'));
+    const captionEl = el.querySelector(
+      ':scope > caption');
+    const caption = norm(captionEl &&
+      captionEl.textContent);
+    if (!summary || summary !== caption) return;
+    findings.push({type: 'table-duplicate-name',
+      severity: 'minor',
+      detail: '<table> summary repeats its caption ' +
+        '("' + caption.slice(0, 40) + '"), so a ' +
+        'screen reader announces the same title ' +
+        'twice; drop the obsolete summary attribute, ' +
+        'or put real extra help in visible text ' +
+        'linked with aria-describedby',
+      element: 'table', px: 0});
+  });
   return findings;
 }"""
 

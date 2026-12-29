@@ -4215,3 +4215,43 @@ def test_client_side_and_hidden_image_maps_not_flagged(
         '<a href="/g.map">'
         '<img ismap style="display:none" src="g.png"></a>'
         '</main>') == []
+
+
+def html_xml_lang_mismatch_findings(browser, tmp_path, attrs):
+    html = f"""<!DOCTYPE html><html {attrs}><head><meta charset="utf-8">
+<title>Language page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body><main><h1>Site</h1><p>Hello.</p></main>
+</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "html-xml-lang-mismatch"]
+
+
+def test_html_xml_lang_mismatch_flagged(browser, tmp_path):
+    # lang says English, xml:lang says French: tools
+    # disagree about the page language.
+    found = html_xml_lang_mismatch_findings(
+        browser, tmp_path, 'lang="en" xml:lang="fr"')
+    assert len(found) == 1
+    assert found[0]["severity"] == "minor"
+    assert 'lang="en"' in found[0]["detail"]
+    assert 'xml:lang="fr"' in found[0]["detail"]
+
+
+def test_matching_base_language_not_flagged(browser, tmp_path):
+    # Same base language with a different region, only
+    # one of the two attributes, and a malformed value
+    # (left to the html-lang check) all pass here.
+    for attrs in ('lang="en-US" xml:lang="en-GB"',
+                  'lang="EN" xml:lang="en"',
+                  'lang="en"',
+                  'xml:lang="fr"',
+                  'lang="english" xml:lang="fr"'):
+        assert html_xml_lang_mismatch_findings(
+            browser, tmp_path, attrs) == [], attrs

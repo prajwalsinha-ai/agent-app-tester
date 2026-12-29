@@ -4314,3 +4314,64 @@ def test_audio_with_captions_or_transcript_not_flagged(
             '<audio controls></audio></main>'):
         assert audio_caption_findings(
             browser, tmp_path, body) == [], body
+
+
+def table_duplicate_name_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Table page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "table-duplicate-name"]
+
+
+def test_table_summary_repeating_caption_flagged(
+        browser, tmp_path):
+    # Identical text, and text differing only in
+    # letter case and whitespace, both repeat.
+    found = table_duplicate_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<table summary="Monthly sales">'
+        '<caption>Monthly sales</caption>'
+        '<tr><th>Month</th></tr>'
+        '<tr><td>January</td></tr></table>'
+        '<table summary="  shipping   COSTS ">'
+        '<caption>Shipping costs</caption>'
+        '<tr><th>State</th></tr>'
+        '<tr><td>Goa</td></tr></table></main>')
+    assert len(found) == 2
+    assert all(f["severity"] == "minor" for f in found)
+    assert "monthly sales" in found[0]["detail"]
+
+
+def test_table_without_duplicate_name_not_flagged(
+        browser, tmp_path):
+    # Different summary and caption, either one on
+    # its own, an empty summary, and a hidden table
+    # all pass.
+    for body in (
+            '<main><h1>Site</h1>'
+            '<table summary="Rows are months">'
+            '<caption>Monthly sales</caption>'
+            '<tr><td>January</td></tr></table></main>',
+            '<main><h1>Site</h1>'
+            '<table><caption>Monthly sales</caption>'
+            '<tr><td>January</td></tr></table>'
+            '<table summary="Monthly sales">'
+            '<tr><td>January</td></tr></table>'
+            '<table summary="">'
+            '<caption>Monthly sales</caption>'
+            '<tr><td>January</td></tr></table></main>',
+            '<main><h1>Site</h1>'
+            '<table hidden summary="Monthly sales">'
+            '<caption>Monthly sales</caption>'
+            '<tr><td>January</td></tr></table></main>'):
+        assert table_duplicate_name_findings(
+            browser, tmp_path, body) == [], body

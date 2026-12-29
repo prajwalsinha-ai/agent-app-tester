@@ -3844,6 +3844,70 @@ CHECK_JS = """() => {
         'xml:lang on an HTML5 page',
       element: 'html', px: 0});
   }
+  // Audio captions: an <audio> with a source but no
+  // captions track and no transcript on the page
+  // (the axe audio-caption rule, WCAG 1.2.1) gives
+  // deaf and hard-of-hearing listeners nothing at
+  // all, since sound is the whole content. Browsers
+  // do not render captions for audio-only media, so
+  // a transcript on the page or linked from it is
+  // the fix that helps most; a captions track with
+  // a src also counts, while a subtitles track
+  // alone does not, as it carries dialogue only.
+  // A transcript link, button or summary, an element
+  // whose id or class names it a transcript with
+  // text inside, or an aria-describedby pointing at
+  // real text all pass. Hidden, aria-hidden,
+  // display:none, muted and source-less audio pass,
+  // since nothing is presented to hear. One finding
+  // per audio element.
+  const pageTranscript = Array.from(document
+      .querySelectorAll('a, button, summary'))
+    .some(el => /transcript/i.test(
+      el.textContent || '')) ||
+    Array.from(document.querySelectorAll(
+      '[id*="transcript" i], [class*="transcript" i]'))
+    .some(el => (el.textContent || '').trim());
+  document.querySelectorAll('audio').forEach(el => {
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (role === 'presentation' || role === 'none') return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (el.muted) return;
+    const hasSource = (el.getAttribute('src') || '').trim() ||
+      Array.from(el.querySelectorAll('source'))
+        .some(s => (s.getAttribute('src') || '').trim());
+    if (!hasSource) return;
+    const hasCaptions = Array.from(
+        el.querySelectorAll('track'))
+      .some(t => (t.getAttribute('kind') || '').trim()
+          .toLowerCase() === 'captions' &&
+        (t.getAttribute('src') || '').trim());
+    if (hasCaptions || pageTranscript) return;
+    const describedby = (el.getAttribute(
+        'aria-describedby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (describedby.some(id => {
+      const ref = document.getElementById(id);
+      return ref && (ref.textContent || '').trim();
+    })) return;
+    findings.push({type: 'audio-caption',
+      severity: 'major',
+      detail: '<audio> has no captions track and the ' +
+        'page offers no transcript, so listeners who ' +
+        'cannot hear it get none of the speech or ' +
+        'meaningful sounds; add a transcript on the ' +
+        'page or linked from it, or a <track ' +
+        'kind="captions" src="captions.vtt"> inside ' +
+        'the audio (subtitles alone do not cover ' +
+        'sound cues)',
+      element: 'audio', px: 0});
+  });
   return findings;
 }"""
 

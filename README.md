@@ -1087,6 +1087,22 @@ image with no enclosing link is inert, and hidden,
 finding per image, quoting its `alt` when it has
 any.
 
+The html-xml-lang-mismatch check flags an `<html>`
+carrying both `lang` and `xml:lang` with different
+base languages, the axe `html-xml-lang-mismatch`
+rule (WCAG 3.1.1). It is usually a fossil from an
+XHTML template where one attribute was updated and
+the other was not, and which one wins depends on
+how the page was parsed, so a screen reader may
+pick the wrong voice and pronunciation. Set both
+to the page's real language, or drop `xml:lang`
+on an HTML5 page, where `lang` alone is enough.
+Only the base language must agree: `lang="en-US"`
+with `xml:lang="en-GB"` passes, as do a page with
+only one of the two attributes and a malformed
+value, which the html-lang check already covers.
+One finding per page, quoting both values.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

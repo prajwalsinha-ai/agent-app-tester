@@ -40,8 +40,10 @@ accessible name, tables whose title is faked
 with a first-row cell spanning every column
 instead of a caption element, off-screen
 skip links whose fragment target does not exist,
-and text whose colour does not contrast enough
-with its solid background.
+text whose colour does not contrast enough
+with its solid background, and layout tables
+that still use header cells, a caption, or a
+summary.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -4187,6 +4189,68 @@ CHECK_JS = """() => {
         'background (or the reverse): "' +
         text.slice(0, 40) + '"',
       element: tag, px: 0});
+  });
+  // Layout table: a table marked role="presentation"
+  // or "none" says it only positions content and has
+  // no data structure (the axe layout-table rule,
+  // WCAG 1.3.1). Header cells, a caption, or a
+  // non-empty summary on that same table assert the
+  // opposite, so assistive technology gets a table
+  // that is both structureless and structured, and
+  // the header or title text may be announced as if
+  // it described data. Either it is a data table:
+  // drop the presentation role and keep the headers
+  // and caption. Or it is layout: use td cells only,
+  // with no caption or summary, and prefer CSS. A
+  // plain data table, a presentation table with only
+  // td cells, an empty summary, and a nested data
+  // table inside a layout cell pass, as do hidden,
+  // aria-hidden and display:none tables. One finding
+  // per layout table, naming what it wrongly uses.
+  document.querySelectorAll(
+      'table[role="presentation"], table[role="none"]')
+      .forEach(el => {
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const own = node => node.closest('table') === el;
+    const uses = [];
+    const headers = Array.from(
+      el.querySelectorAll('th')).filter(own);
+    if (headers.length) {
+      uses.push(headers.length + ' <th> header cell' +
+        (headers.length === 1 ? '' : 's'));
+    }
+    const caption = Array.from(
+      el.querySelectorAll('caption')).filter(own)[0];
+    if (caption) {
+      const title = (caption.textContent || '').trim()
+        .replace(/\s+/g, ' ').slice(0, 40);
+      uses.push('a <caption>' +
+        (title ? ' ("' + title + '")' : ''));
+    }
+    const summary = (el.getAttribute('summary') || '')
+      .trim();
+    if (summary) {
+      uses.push('a summary attribute ("' +
+        summary.slice(0, 40) + '")');
+    }
+    if (!uses.length) return;
+    findings.push({type: 'layout-table',
+      severity: 'major',
+      detail: 'Layout table (role="' +
+        el.getAttribute('role') + '") uses ' +
+        uses.join(', ') + ', which tells assistive ' +
+        'technology this layout has data structure ' +
+        'after all; if it holds data, remove the ' +
+        'presentation role and keep the headers and ' +
+        'caption, and if it only positions content, ' +
+        'use <td> cells with no caption or summary, ' +
+        'or lay it out with CSS instead',
+      element: 'table', px: 0});
   });
   return findings;
 }"""

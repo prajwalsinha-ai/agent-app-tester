@@ -1151,6 +1151,26 @@ an empty spanning cell, and hidden, `aria-hidden`
 and `display:none` tables pass. One finding per
 table, quoting the faked title.
 
+The skip-link check flags an off-screen skip link
+whose fragment target does not exist, the axe
+`skip-link` rule (a best practice supporting WCAG
+2.4.1). A skip link sits before the navigation,
+hidden until it receives keyboard focus, and
+jumps past the menu to the main content. If no
+element carries the id (or name) its `href` points
+at, pressing Enter does nothing and keyboard users
+must tab through the whole navigation anyway. Give
+the main content that id, ideally with
+`tabindex="-1"` so focus really moves there. A
+visible fragment link is ordinary in-page
+navigation and is not judged, nor is a fragment
+link after the first link to another page, an
+empty `#` href, or a link removed with
+`display:none`, `visibility:hidden`, `hidden` or
+`aria-hidden`. A target that exists passes, even a
+hidden one, which needs a person to judge. One
+finding per broken skip link, quoting its `href`.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

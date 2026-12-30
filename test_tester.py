@@ -4494,3 +4494,72 @@ def test_skip_link_with_target_not_flagged(
             '<main><h1>Site</h1></main>'):
         assert skip_link_findings(
             browser, tmp_path, body) == [], body
+
+
+def color_contrast_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Contrast page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style></head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "color-contrast"]
+
+
+def test_low_contrast_text_is_flagged(browser, tmp_path):
+    # #999 on white is 2.85:1, and translucent black
+    # text composites to a grey that also fails.
+    found = color_contrast_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<p style="color:#999999">Faint offer text</p>'
+        '<p style="color:rgba(0,0,0,0.4)">Washed out</p>'
+        '<div style="background:#000000">'
+        '<p style="color:#555555">Dark on dark</p></div>'
+        '</main>')
+    assert len(found) == 3
+    assert all(f["severity"] == "major" for f in found)
+    assert "2.85:1" in found[0]["detail"]
+    assert "4.5:1" in found[0]["detail"]
+    assert "Faint offer text" in found[0]["detail"]
+
+
+def test_large_text_uses_lower_threshold(browser, tmp_path):
+    # #949494 on white is about 3.03:1: enough for
+    # large text, not for normal text.
+    found = color_contrast_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<p style="color:#949494;font-size:24px">Big</p>'
+        '<p style="color:#949494;font-size:19px;'
+        'font-weight:700">Bold and big</p>'
+        '<p style="color:#949494">Small</p></main>')
+    assert len(found) == 1
+    assert "Small" in found[0]["detail"]
+
+
+def test_good_and_unjudged_contrast_not_flagged(
+        browser, tmp_path):
+    # Strong contrast, a translucent dark layer over
+    # white behind white text, text over a gradient,
+    # disabled, hidden and aria-hidden text all pass
+    # or are not judged.
+    assert color_contrast_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<p style="color:#767676">Just enough</p>'
+        '<div style="background:rgba(0,0,0,0.85)">'
+        '<p style="color:#ffffff">White on dark</p></div>'
+        '<p style="color:#999999;'
+        'background:linear-gradient(#fff,#eee)">'
+        'Over a gradient</p>'
+        '<button disabled style="color:#999999">'
+        'Disabled</button>'
+        '<p style="color:#999999;display:none">Hidden</p>'
+        '<div aria-hidden="true">'
+        '<p style="color:#999999">Decorative</p></div>'
+        '</main>') == []

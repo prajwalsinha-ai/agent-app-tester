@@ -1204,6 +1204,23 @@ nested data table inside a layout cell, and hidden,
 finding per layout table, naming what it wrongly
 uses.
 
+The frame-focusable-content check flags an `<iframe>` or `<frame>`
+with a negative `tabindex` whose readable content holds
+Tab-reachable controls, the axe `frame-focusable-content` rule
+(WCAG 2.1.1). The negative tabindex removes the whole embed from
+the Tab order, so a booking form, payment field, map or player
+inside it can never be reached by keyboard, however reachable its
+controls look inside the frame; remove the `tabindex` so focus can
+enter. Same-origin and `srcdoc` frames are inspected for links,
+buttons, fields, summaries, media controls, nested frames,
+`tabindex` 0 or above and `contenteditable` elements. A
+cross-origin frame cannot be read from the host page, so it is not
+judged and needs a person to check. Static content, only disabled
+or `tabindex="-1"` controls inside, `tabindex="0"` or no tabindex,
+and hidden, `aria-hidden`, `inert` or 1px tracking frames pass.
+One finding per unreachable frame, naming its title where it has
+one.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

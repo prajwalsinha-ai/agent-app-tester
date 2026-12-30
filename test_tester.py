@@ -4435,3 +4435,62 @@ def test_table_without_fake_caption_not_flagged(
             '</main>'):
         assert table_fake_caption_findings(
             browser, tmp_path, body) == [], body
+
+
+def skip_link_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Skip page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "skip-link"]
+
+
+def test_skip_link_with_missing_target_flagged(
+        browser, tmp_path):
+    # Off screen to the left and off screen above,
+    # both pointing at ids that are not on the page.
+    found = skip_link_findings(
+        browser, tmp_path,
+        '<a href="#main" style="position:absolute;'
+        'left:-9999px">Skip to content</a>'
+        '<a href="#content" style="position:absolute;'
+        'top:-100px;left:0">Skip to main</a>'
+        '<nav><a href="about.html">About</a></nav>'
+        '<main><h1>Site</h1></main>')
+    assert len(found) == 2
+    assert all(f["severity"] == "minor" for f in found)
+    assert "#main" in found[0]["detail"]
+
+
+def test_skip_link_with_target_not_flagged(
+        browser, tmp_path):
+    # A target id, a named anchor, a visible broken
+    # fragment link, a broken one after an other-page
+    # link, and a display:none link all pass.
+    for body in (
+            '<a href="#main" style="position:absolute;'
+            'left:-9999px">Skip to content</a>'
+            '<main id="main" tabindex="-1">'
+            '<h1>Site</h1></main>',
+            '<a href="#main" style="position:absolute;'
+            'left:-9999px">Skip to content</a>'
+            '<main><a name="main"></a>'
+            '<h1>Site</h1></main>',
+            '<a href="#missing">Jump to section</a>'
+            '<main><h1>Site</h1></main>',
+            '<a href="about.html">About</a>'
+            '<a href="#missing" style="position:absolute;'
+            'left:-9999px">Skip to content</a>'
+            '<main><h1>Site</h1></main>',
+            '<a href="#missing" style="display:none">'
+            'Skip to content</a>'
+            '<main><h1>Site</h1></main>'):
+        assert skip_link_findings(
+            browser, tmp_path, body) == [], body

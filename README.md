@@ -1185,6 +1185,25 @@ are not judged, because no single ratio describes them. One finding
 per element with direct text, quoting the ratio found, the ratio
 needed, and both colours.
 
+The layout-table check flags a table marked
+`role="presentation"` or `"none"` that still uses
+`<th>` header cells, a `<caption>`, or a non-empty
+`summary` attribute, the axe `layout-table` rule
+(WCAG 1.3.1). The role says the table only
+positions content and has no data structure, while
+headers, a caption and a summary assert exactly
+that structure, so assistive technology gets both
+stories at once. If it holds data, remove the
+presentation role and keep the headers and
+caption. If it only lays out the page, use `<td>`
+cells with no caption or summary, or lay it out
+with CSS. A plain data table, a presentation table
+with only `<td>` cells, an empty `summary`, a
+nested data table inside a layout cell, and hidden,
+`aria-hidden` and `display:none` tables pass. One
+finding per layout table, naming what it wrongly
+uses.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

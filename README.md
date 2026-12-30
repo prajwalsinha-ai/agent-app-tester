@@ -1171,6 +1171,20 @@ empty `#` href, or a link removed with
 hidden one, which needs a person to judge. One
 finding per broken skip link, quoting its `href`.
 
+The color-contrast check flags visible text whose colour is too close
+to the solid background behind it, the axe `color-contrast` rule
+(WCAG 1.4.3). Normal text needs a contrast ratio of at least 4.5:1;
+large text (at least 24px, or 18.66px bold) needs 3:1. The background
+is resolved by compositing translucent background layers up the
+ancestors over the white page canvas, and translucent text is
+composited over that background, so `rgba(0,0,0,0.4)` text on white is
+judged as the grey it renders as. Text over a background image or
+gradient, text with a shadow, transparent text, disabled controls
+(exempt under WCAG), and hidden, `aria-hidden` or visually hidden text
+are not judged, because no single ratio describes them. One finding
+per element with direct text, quoting the ratio found, the ratio
+needed, and both colours.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

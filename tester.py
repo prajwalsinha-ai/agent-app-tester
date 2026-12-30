@@ -697,7 +697,7 @@ CHECK_JS = """() => {
     if (['presentation', 'none'].includes(
         (el.getAttribute('role') || '').toLowerCase())) return;
     const tab = (el.getAttribute('tabindex') || '').trim();
-    if (/^[+-]?\d+$/.test(tab) && parseInt(tab, 10) < 0) return;
+    if (/^[+-]?\\d+$/.test(tab) && parseInt(tab, 10) < 0) return;
     if (el.getAttribute('contenteditable') === 'false' &&
         !el.hasAttribute('tabindex') &&
         !el.matches('a[href], button, input, select, textarea, ' +
@@ -1794,7 +1794,7 @@ CHECK_JS = """() => {
     if ((el.getAttribute('type') || '').toLowerCase() === 'hidden')
       return false;
     const tab = (el.getAttribute('tabindex') || '').trim();
-    if (/^[+-]?\d+$/.test(tab)) {
+    if (/^[+-]?\\d+$/.test(tab)) {
       if (parseInt(tab, 10) < 0) return false;
     } else if (!el.matches(
         'a[href], button, input, select, textarea, summary, ' +
@@ -4251,6 +4251,93 @@ CHECK_JS = """() => {
         'use <td> cells with no caption or summary, ' +
         'or lay it out with CSS instead',
       element: 'table', px: 0});
+  });
+  // Frame focusable content: an iframe or frame with
+  // a negative tabindex is removed from the Tab order,
+  // and everything inside it goes with it (the axe
+  // frame-focusable-content rule, WCAG 2.1.1). If the
+  // embed holds a booking form, payment field, map or
+  // player controls, keyboard users can never reach
+  // them, however reachable those controls look inside
+  // the frame. Remove the tabindex and let the browser
+  // move focus into the frame. Only content this page
+  // can read is judged: same-origin and srcdoc frames
+  // are inspected for Tab-reachable controls (links,
+  // buttons, fields, summaries, media controls, nested
+  // frames, tabindex 0 or above, contenteditable),
+  // while a cross-origin frame cannot be read from
+  // here and is left for a person to check. A frame
+  // with only static text, only disabled or
+  // tabindex="-1" controls, tabindex 0 or no tabindex,
+  // and hidden, aria-hidden, inert or 1px tracking
+  // frames pass. One finding per unreachable frame.
+  document.querySelectorAll(
+      'iframe[tabindex], frame[tabindex]').forEach(el => {
+    const raw = (el.getAttribute('tabindex') || '')
+      .trim();
+    if (!/^[+-]?\\d+$/.test(raw)) return;
+    if (parseInt(raw, 10) >= 0) return;
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    if (el.closest('[inert]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1) return;
+    let inner = null;
+    try { inner = el.contentDocument; } catch (e) {
+      return;
+    }
+    if (!inner || !inner.body) return;
+    const view = inner.defaultView;
+    const reachable = Array.from(inner.querySelectorAll(
+      'a[href], area[href], button, input, select, ' +
+      'textarea, summary, iframe, frame, ' +
+      'audio[controls], video[controls], ' +
+      '[tabindex], [contenteditable]')).some(node => {
+      if (node.disabled) return false;
+      if (node.closest('fieldset[disabled]')) return false;
+      if (node.closest('[hidden]')) return false;
+      if (node.closest('[aria-hidden="true"]')) return false;
+      if (node.closest('[inert]')) return false;
+      const type = (node.getAttribute('type') || '')
+        .toLowerCase();
+      if (type === 'hidden') return false;
+      const tab = (node.getAttribute('tabindex') || '')
+        .trim();
+      if (/^[+-]?\\d+$/.test(tab) &&
+          parseInt(tab, 10) < 0) return false;
+      const editable = (node.getAttribute(
+        'contenteditable') || '').toLowerCase();
+      if (editable === 'false' &&
+          !/^(a|area|button|input|select|textarea|summary|iframe|frame|audio|video)$/
+            .test(node.tagName.toLowerCase()) &&
+          !node.hasAttribute('tabindex')) return false;
+      if (view) {
+        const ncs = view.getComputedStyle(node);
+        if (ncs.display === 'none' ||
+            ncs.visibility === 'hidden' ||
+            ncs.visibility === 'collapse') return false;
+      }
+      return true;
+    });
+    if (!reachable) return;
+    const tag = el.tagName.toLowerCase();
+    const name = (el.getAttribute('title') ||
+      el.getAttribute('aria-label') || '').trim()
+      .slice(0, 40);
+    findings.push({type: 'frame-focusable-content',
+      severity: 'major',
+      detail: '<' + tag + '> has tabindex="' + raw +
+        '" but contains keyboard-focusable content' +
+        (name ? ' ("' + name + '")' : '') +
+        ', so Tab skips the whole embed and keyboard ' +
+        'users can never reach its links, buttons or ' +
+        'fields; remove the tabindex so focus can ' +
+        'enter the frame',
+      element: tag, px: 0});
   });
   return findings;
 }"""

@@ -4563,3 +4563,70 @@ def test_good_and_unjudged_contrast_not_flagged(
         '<div aria-hidden="true">'
         '<p style="color:#999999">Decorative</p></div>'
         '</main>') == []
+
+
+def layout_table_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Layout table page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style></head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "layout-table"]
+
+
+def test_layout_table_with_data_markup_flagged(
+        browser, tmp_path):
+    # Header cells, a caption, and a summary on
+    # presentation/none tables are each flagged, and
+    # one table using all three gets one finding
+    # naming all three.
+    found = layout_table_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<table role="presentation">'
+        '<tr><th>Menu</th><td>Content</td></tr></table>'
+        '<table role="none"><caption>News</caption>'
+        '<tr><td>Story</td></tr></table>'
+        '<table role="presentation" summary="Layout">'
+        '<tr><td>Side</td></tr></table>'
+        '<table role="presentation" summary="Prices">'
+        '<caption>Costs</caption>'
+        '<tr><th>Item</th><td>10</td></tr></table>'
+        '</main>')
+    assert len(found) == 4
+    assert all(f["severity"] == "major" for f in found)
+    assert "1 <th> header cell" in found[0]["detail"]
+    assert '"News"' in found[1]["detail"]
+    assert "summary attribute" in found[2]["detail"]
+    assert "caption" in found[3]["detail"]
+    assert "summary" in found[3]["detail"]
+
+
+def test_plain_and_data_tables_not_flagged(
+        browser, tmp_path):
+    # A data table with headers and caption, a
+    # presentation table with only td cells and an
+    # empty summary, a nested data table inside a
+    # layout cell, and hidden layout tables pass.
+    assert layout_table_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<table><caption>Prices</caption>'
+        '<tr><th>Item</th><td>10</td></tr></table>'
+        '<table role="presentation" summary="">'
+        '<tr><td>Menu</td><td>Content</td></tr></table>'
+        '<table role="presentation"><tr><td>'
+        '<table><caption>Inner</caption>'
+        '<tr><th>A</th><td>1</td></tr></table>'
+        '</td></tr></table>'
+        '<table role="presentation" hidden>'
+        '<tr><th>Hidden</th></tr></table>'
+        '<div aria-hidden="true">'
+        '<table role="none"><caption>Decor</caption>'
+        '<tr><td>x</td></tr></table></div>'
+        '</main>') == []

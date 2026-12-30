@@ -38,8 +38,10 @@ controls whose accessible name does not contain their
 visible text, disclosure summaries with no
 accessible name, tables whose title is faked
 with a first-row cell spanning every column
-instead of a caption element, and off-screen
-skip links whose fragment target does not exist.
+instead of a caption element, off-screen
+skip links whose fragment target does not exist,
+and text whose colour does not contrast enough
+with its solid background.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -4062,6 +4064,129 @@ CHECK_JS = """() => {
         'that id, ideally with tabindex="-1" so ' +
         'focus moves there',
       element: 'a', px: 0});
+  });
+  // Colour contrast: visible text whose colour is too
+  // close to the solid background behind it (the axe
+  // color-contrast rule, WCAG 1.4.3) cannot be read by
+  // people with low vision, and washes out further in
+  // bright light on a phone. Normal text needs 4.5:1;
+  // large text (at least 24px, or 18.66px bold) needs
+  // 3:1. The background is resolved by compositing
+  // translucent background layers up the ancestors
+  // over the white page canvas, and translucent text
+  // is composited over that background. Text over a
+  // background image or gradient, text with a shadow,
+  // transparent text, disabled controls (exempt under
+  // WCAG), and hidden, aria-hidden or visually hidden
+  // text are not judged, because no single ratio
+  // describes them. One finding per element with
+  // direct text, quoting the ratio found and needed.
+  const parseColour = value => {
+    const match = /^rgba?\\(([^)]+)\\)$/.exec(
+      (value || '').trim());
+    if (!match) return null;
+    const parts = match[1].split(/[\\s,/]+/)
+      .filter(Boolean).map(Number);
+    if (parts.length < 3 || parts.some(isNaN)) return null;
+    return {r: parts[0], g: parts[1], b: parts[2],
+      a: parts.length > 3 ? parts[3] : 1};
+  };
+  const over = (top, bottom) => ({
+    r: top.r * top.a + bottom.r * (1 - top.a),
+    g: top.g * top.a + bottom.g * (1 - top.a),
+    b: top.b * top.a + bottom.b * (1 - top.a),
+    a: 1});
+  const luminance = c => {
+    const channel = v => {
+      v = v / 255;
+      return v <= 0.03928 ? v / 12.92 :
+        Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * channel(c.r) +
+      0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+  };
+  document.querySelectorAll('body *').forEach(el => {
+    const tag = el.tagName.toLowerCase();
+    if (['script', 'style', 'template', 'option',
+        'optgroup', 'noscript'].includes(tag)) return;
+    const text = Array.from(el.childNodes)
+      .filter(n => n.nodeType === 3)
+      .map(n => n.textContent).join(' ')
+      .trim().replace(/\\s+/g, ' ');
+    if (!text) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    if (el.disabled || el.closest('fieldset[disabled]')) return;
+    if (el.closest('[aria-disabled="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    if (cs.textShadow && cs.textShadow !== 'none') return;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1) return;
+    let opacity = 1;
+    const layers = [];
+    let node = el;
+    let judged = true;
+    while (node) {
+      const ncs = getComputedStyle(node);
+      opacity *= parseFloat(ncs.opacity);
+      const layer = parseColour(ncs.backgroundColor);
+      if (layer && layer.a > 0) {
+        if (ncs.backgroundImage &&
+            ncs.backgroundImage !== 'none') {
+          judged = false;
+          break;
+        }
+        layers.push(layer);
+        if (layer.a >= 1) break;
+      } else if (ncs.backgroundImage &&
+          ncs.backgroundImage !== 'none') {
+        judged = false;
+        break;
+      }
+      node = node.parentElement;
+    }
+    if (!judged || !(opacity > 0)) return;
+    let background = {r: 255, g: 255, b: 255, a: 1};
+    layers.reverse().forEach(layer => {
+      background = over(layer, background);
+    });
+    const foreground = parseColour(
+      cs.webkitTextFillColor || cs.color);
+    if (!foreground || foreground.a === 0) return;
+    let ink = over(foreground, background);
+    if (opacity < 1) {
+      ink = over({r: ink.r, g: ink.g, b: ink.b,
+        a: opacity}, background);
+    }
+    const light = Math.max(luminance(ink),
+      luminance(background));
+    const dark = Math.min(luminance(ink),
+      luminance(background));
+    const ratio = (light + 0.05) / (dark + 0.05);
+    const fontPx = parseFloat(cs.fontSize);
+    const weight = parseInt(cs.fontWeight, 10) ||
+      (cs.fontWeight === 'bold' ? 700 : 400);
+    const large = fontPx >= 24 ||
+      (fontPx >= 18.66 && weight >= 700);
+    const required = large ? 3 : 4.5;
+    if (ratio >= required) return;
+    const rgb = c => 'rgb(' + Math.round(c.r) + ', ' +
+      Math.round(c.g) + ', ' + Math.round(c.b) + ')';
+    findings.push({type: 'color-contrast',
+      severity: 'major',
+      detail: '<' + tag + '> text ' + rgb(ink) +
+        ' on background ' + rgb(background) +
+        ' has contrast ' + ratio.toFixed(2) +
+        ':1, under the ' + required + ':1 WCAG ' +
+        'minimum for ' + (large ? 'large' : 'normal') +
+        ' text (' + Math.round(fontPx) + 'px), so ' +
+        'people with low vision may not be able to ' +
+        'read it; darken the text or lighten the ' +
+        'background (or the reverse): "' +
+        text.slice(0, 40) + '"',
+      element: tag, px: 0});
   });
   return findings;
 }"""

@@ -36,9 +36,10 @@ ARIA state attributes on roles that do not support them,
 naming attributes on roles that prohibit being named, and
 controls whose accessible name does not contain their
 visible text, disclosure summaries with no
-accessible name, and tables whose title is faked
+accessible name, tables whose title is faked
 with a first-row cell spanning every column
-instead of a caption element.
+instead of a caption element, and off-screen
+skip links whose fragment target does not exist.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -4002,6 +4003,65 @@ CHECK_JS = """() => {
         '<caption> as the first child of the table ' +
         'and delete the row',
       element: 'table', px: 0});
+  });
+  // Skip link: an in-page link placed before the
+  // first link to another page and hidden off
+  // screen until focused (the axe skip-link rule,
+  // a best practice supporting WCAG 2.4.1) is how
+  // keyboard users jump past the navigation. If
+  // its fragment matches no id or name on the
+  // page, pressing Enter does nothing and focus
+  // stays at the top, so the whole menu must be
+  // tabbed through anyway. Give the main content
+  // the id the link uses, ideally with
+  // tabindex="-1" so focus really moves there.
+  // A visible fragment link is ordinary in-page
+  // navigation and is not judged here, nor is a
+  // fragment link after the first other-page
+  // link, an empty "#" href, or a link removed
+  // with display:none, visibility:hidden, hidden
+  // or aria-hidden. A target that exists passes,
+  // even a hidden one, which needs a person to
+  // judge. One finding per broken skip link.
+  const skipLinks = [];
+  for (const el of document.querySelectorAll('a[href]')) {
+    const href = (el.getAttribute('href') || '').trim();
+    if (!/^#.+/.test(href) && !/^\/#.+/.test(href)) break;
+    skipLinks.push(el);
+  }
+  skipLinks.forEach(el => {
+    if (el.closest('[hidden]')) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' ||
+        cs.visibility === 'hidden' ||
+        cs.visibility === 'collapse') return;
+    const r = el.getBoundingClientRect();
+    const offScreen = r.right <= 0 || r.bottom <= 0 ||
+      r.left >= vw || (r.width <= 1 && r.height <= 1);
+    if (!offScreen) return;
+    const href = (el.getAttribute('href') || '').trim();
+    let fragment = href.replace(/^\/?#/, '');
+    try { fragment = decodeURIComponent(fragment); }
+    catch (e) { /* keep the raw fragment */ }
+    if (document.getElementById(fragment)) return;
+    const named = Array.from(
+      document.querySelectorAll('[name]'))
+      .some(n => n.getAttribute('name') === fragment);
+    if (named) return;
+    const text = (el.textContent || '').trim()
+      .replace(/\s+/g, ' ').slice(0, 40);
+    findings.push({type: 'skip-link',
+      severity: 'minor',
+      detail: 'Skip link "' + (text || href) +
+        '" points at ' + href.slice(0, 40) +
+        ', but no element on the page has that id ' +
+        'or name, so pressing Enter does nothing ' +
+        'and keyboard users must tab through the ' +
+        'navigation anyway; give the main content ' +
+        'that id, ideally with tabindex="-1" so ' +
+        'focus moves there',
+      element: 'a', px: 0});
   });
   return findings;
 }"""

@@ -4630,3 +4630,57 @@ def test_plain_and_data_tables_not_flagged(
         '<table role="none"><caption>Decor</caption>'
         '<tr><td>x</td></tr></table></div>'
         '</main>') == []
+
+def frame_focusable_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Frame page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+iframe{{width:300px;height:120px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "frame-focusable-content"]
+
+
+def test_frame_with_focusable_content_and_negative_tabindex_flagged(
+        browser, tmp_path):
+    # A booking button and a form field inside srcdoc
+    # frames taken out of the Tab order.
+    found = frame_focusable_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<iframe title="Booking" tabindex="-1" '
+        'srcdoc="<button>Book now</button>"></iframe>'
+        '<iframe title="Payment" tabindex="-2" '
+        'srcdoc="<input aria-label=Card>"></iframe>'
+        '</main>')
+    assert len(found) == 2
+    assert all(f["severity"] == "major" for f in found)
+    assert "Booking" in found[0]["detail"]
+    assert 'tabindex="-1"' in found[0]["detail"]
+
+
+def test_reachable_and_static_frames_not_flagged(
+        browser, tmp_path):
+    # Tabindex 0, no tabindex, static content, only
+    # disabled or tabindex="-1" controls inside, and a
+    # hidden frame all pass.
+    assert frame_focusable_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<iframe title="A" tabindex="0" '
+        'srcdoc="<button>Book</button>"></iframe>'
+        '<iframe title="B" '
+        'srcdoc="<a href=/pay>Pay</a>"></iframe>'
+        '<iframe title="C" tabindex="-1" '
+        'srcdoc="<p>Opening hours</p>"></iframe>'
+        '<iframe title="D" tabindex="-1" '
+        'srcdoc="<button disabled>Off</button>'
+        '<span tabindex=-1>Script only</span>"></iframe>'
+        '<iframe title="E" tabindex="-1" hidden '
+        'srcdoc="<button>Hidden</button>"></iframe>'
+        '</main>') == []

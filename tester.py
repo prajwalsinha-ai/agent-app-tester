@@ -4339,6 +4339,79 @@ CHECK_JS = """() => {
         'enter the frame',
       element: tag, px: 0});
   });
+  // Aria conditional attr: some ARIA attributes are
+  // allowed only in a specific situation (the axe
+  // aria-conditional-attr rule, WCAG 4.1.2). A native
+  // checkbox or radio already reports its checked
+  // state, so an aria-checked that disagrees gives
+  // assistive technology two stories about one
+  // control; remove aria-checked and let the checked
+  // property (plus indeterminate for mixed) speak.
+  // Likewise aria-expanded, aria-level,
+  // aria-posinset and aria-setsize on a row only make
+  // sense inside a treegrid, where rows nest and
+  // expand; on a row of a plain table or grid they
+  // promise a tree that is not there, so move
+  // aria-expanded to a button in the row or build a
+  // real treegrid. Matching aria-checked, rows in a
+  // treegrid, and hidden or aria-hidden elements
+  // pass. One finding per element, naming the
+  // offending attributes.
+  const conditionalVisible = el => {
+    if (el.closest('[hidden]')) return false;
+    if (el.closest('[aria-hidden="true"]')) return false;
+    const cs = getComputedStyle(el);
+    return cs.display !== 'none' &&
+      cs.visibility !== 'hidden' &&
+      cs.visibility !== 'collapse';
+  };
+  document.querySelectorAll(
+      'input[type="checkbox"][aria-checked], ' +
+      'input[type="radio"][aria-checked]').forEach(el => {
+    const role = (el.getAttribute('role') || '')
+      .trim().toLowerCase();
+    if (role && role !== 'checkbox' && role !== 'radio')
+      return;
+    if (!conditionalVisible(el)) return;
+    const stated = (el.getAttribute('aria-checked') || '')
+      .trim().toLowerCase();
+    if (!['true', 'false', 'mixed'].includes(stated))
+      return;
+    const actual = el.indeterminate ? 'mixed' :
+      (el.checked ? 'true' : 'false');
+    if (stated === actual) return;
+    findings.push({type: 'aria-conditional-attr',
+      severity: 'major',
+      detail: 'Native <input type="' + el.type +
+        '"> has aria-checked="' + stated +
+        '" but its real state is ' +
+        (actual === 'mixed' ? 'indeterminate' :
+          actual === 'true' ? 'checked' : 'not checked') +
+        ', so assistive technology gets two stories ' +
+        'about one control; remove aria-checked and ' +
+        'let the native checked state speak for itself',
+      element: 'input', px: 0});
+  });
+  document.querySelectorAll('tr, [role="row"]')
+      .forEach(el => {
+    const treeAttrs = ['aria-expanded', 'aria-level',
+      'aria-posinset', 'aria-setsize']
+      .filter(name => el.hasAttribute(name));
+    if (!treeAttrs.length) return;
+    if (el.closest('[role="treegrid"]')) return;
+    if (!conditionalVisible(el)) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'aria-conditional-attr',
+      severity: 'major',
+      detail: 'Row <' + tag + '> uses ' +
+        treeAttrs.join(', ') +
+        ' outside a treegrid, where rows cannot nest ' +
+        'or expand, so the tree state it promises is ' +
+        'not there; remove those attributes, put ' +
+        'aria-expanded on a button inside the row, or ' +
+        'make the container a real treegrid',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

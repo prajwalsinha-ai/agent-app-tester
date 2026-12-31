@@ -1221,6 +1221,22 @@ and hidden, `aria-hidden`, `inert` or 1px tracking frames pass.
 One finding per unreachable frame, naming its title where it has
 one.
 
+The aria-conditional-attr check flags ARIA attributes used
+outside the situation their role allows, the axe
+`aria-conditional-attr` rule (WCAG 4.1.2). A native
+checkbox or radio already reports its checked state, so an
+`aria-checked` that disagrees with the real state gives
+assistive technology two stories about one control; remove
+`aria-checked` and let the native state speak. Likewise
+`aria-expanded`, `aria-level`, `aria-posinset` and
+`aria-setsize` on a row only make sense inside a treegrid,
+where rows nest and expand; on a plain table or grid row
+they promise a tree that is not there, so move
+`aria-expanded` to a button in the row or build a real
+treegrid. Matching `aria-checked`, treegrid rows, plain
+rows, and hidden or `aria-hidden` elements pass. One
+finding per element, naming the offending attributes.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

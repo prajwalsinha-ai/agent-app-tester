@@ -4852,3 +4852,66 @@ def test_static_role_text_not_flagged(browser, tmp_path):
         '<a href="/y">Decor</a></p></div>'
         '<p>Plain <a href="/z">link</a></p>'
         '</main>') == []
+
+
+def aria_braille_equivalent_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Braille page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+button,input,img{{min-width:44px;min-height:44px}}
+</style></head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-braille-equivalent"]
+
+
+def test_braille_without_equivalent_flagged(browser, tmp_path):
+    # A braille label on an unnamed button, a braille
+    # role description with no role description, both
+    # together, and braille text inside a plain div
+    # (whose text does not name it) are each flagged.
+    found = aria_braille_equivalent_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<button aria-braillelabel="dl report"></button>'
+        '<div role="note" '
+        'aria-brailleroledescription="note">Heads up</div>'
+        '<button aria-braillelabel="save" '
+        'aria-brailleroledescription="btn"></button>'
+        '<div aria-braillelabel="hello">Hello</div>'
+        '</main>')
+    assert len(found) == 4
+    assert all(f["severity"] == "major" for f in found)
+    assert 'aria-braillelabel="dl report"' in found[0]["detail"]
+    assert "no accessible name" in found[0]["detail"]
+    assert "aria-roledescription" in found[1]["detail"]
+    assert "aria-braillelabel" in found[2]["detail"]
+    assert "aria-brailleroledescription" in found[2]["detail"]
+
+
+def test_braille_with_equivalent_not_flagged(browser, tmp_path):
+    # A standard name from aria-label, content, a label,
+    # alt or value, a paired role description, empty
+    # braille values, and hidden braille attributes pass.
+    assert aria_braille_equivalent_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<button aria-label="Download the annual report" '
+        'aria-braillelabel="dl report"></button>'
+        '<button aria-braillelabel="save">Save changes</button>'
+        '<span id="cap">Office map</span>'
+        '<img src="map.png" alt="Map of the office" '
+        'aria-braillelabel="map">'
+        '<label for="q">Search the site</label>'
+        '<input id="q" type="search" aria-braillelabel="search">'
+        '<div role="note" aria-roledescription="note" '
+        'aria-brailleroledescription="note">Heads up</div>'
+        '<button aria-braillelabel="">Plain</button>'
+        '<div hidden aria-braillelabel="gone"></div>'
+        '<div aria-hidden="true">'
+        '<span aria-braillelabel="decor"></span></div>'
+        '</main>') == []

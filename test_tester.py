@@ -4798,3 +4798,57 @@ def test_no_deprecated_drag_attrs_not_flagged(
         '<div style="display:none" '
         'aria-grabbed="false">Gone</div>'
         '</main>') == []
+
+
+def aria_text_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Aria text page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style></head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-text"]
+
+
+def test_focusable_inside_role_text_flagged(browser, tmp_path):
+    # A link, a button with a field, and a tabindex stop
+    # inside role="text" are each flagged, once per
+    # role="text" element.
+    found = aria_text_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<p role="text">Read <a href="/more">more</a> now</p>'
+        '<div role="text">Join <button>Subscribe</button>'
+        '<label>Email <input type="email"></label></div>'
+        '<span role="text">Tap '
+        '<span tabindex="0">here</span></span>'
+        '</main>')
+    assert len(found) == 3
+    assert all(f["severity"] == "major" for f in found)
+    assert '<a> "more"' in found[0]["detail"]
+    assert '<button> "Subscribe"' in found[1]["detail"]
+    assert "<input>" in found[1]["detail"]
+    assert "tabindex" not in found[2]["detail"]
+
+
+def test_static_role_text_not_flagged(browser, tmp_path):
+    # Static text, a disabled button, a tabindex="-1"
+    # span, and hidden or aria-hidden role="text" pass.
+    assert aria_text_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<p role="text">Price: <span>$10</span></p>'
+        '<p role="text">Soon '
+        '<button disabled>Subscribe</button></p>'
+        '<p role="text">Note '
+        '<span tabindex="-1">here</span></p>'
+        '<div hidden><p role="text">'
+        '<a href="/x">Hidden</a></p></div>'
+        '<div aria-hidden="true"><p role="text">'
+        '<a href="/y">Decor</a></p></div>'
+        '<p>Plain <a href="/z">link</a></p>'
+        '</main>') == []

@@ -41,9 +41,10 @@ with a first-row cell spanning every column
 instead of a caption element, off-screen
 skip links whose fragment target does not exist,
 text whose colour does not contrast enough
-with its solid background, and layout tables
+with its solid background, layout tables
 that still use header cells, a caption, or a
-summary.
+summary, and deprecated aria-grabbed and
+aria-dropeffect drag-and-drop attributes.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -4410,6 +4411,46 @@ CHECK_JS = """() => {
         'not there; remove those attributes, put ' +
         'aria-expanded on a button inside the row, or ' +
         'make the container a real treegrid',
+      element: tag, px: 0});
+  });
+  // Aria deprecated attr: aria-grabbed and
+  // aria-dropeffect were ARIA 1.0's drag-and-drop
+  // states, deprecated in ARIA 1.1 because assistive
+  // technology never announced them reliably (WCAG
+  // 4.1.2). Markup still carrying them looks
+  // accessible while a screen reader user hears
+  // nothing about what is picked up or where it can
+  // drop. Remove both attributes and say it with
+  // supported means instead: a handle button whose
+  // pressed state means picked up, move up/down
+  // buttons or arrow keys, and a live region
+  // announcing the new position. Any value counts,
+  // including aria-grabbed="false" and
+  // aria-dropeffect="none", because both still
+  // promise the retired behaviour. Hidden and
+  // aria-hidden elements pass. One finding per
+  // element, naming the attributes it uses.
+  document.querySelectorAll(
+      '[aria-grabbed], [aria-dropeffect]')
+      .forEach(el => {
+    if (!conditionalVisible(el)) return;
+    const used = ['aria-grabbed', 'aria-dropeffect']
+      .filter(name => el.hasAttribute(name))
+      .map(name => name + '="' +
+        (el.getAttribute(name) || '').trim() + '"');
+    const tag = el.tagName.toLowerCase();
+    const text = (el.textContent || '').trim()
+      .replace(/\\s+/g, ' ').slice(0, 40);
+    findings.push({type: 'aria-deprecated-attr',
+      severity: 'minor',
+      detail: '<' + tag + '> uses deprecated ' +
+        used.join(' and ') +
+        (text ? ' ("' + text + '")' : '') +
+        ', which screen readers do not announce, so ' +
+        'the drag state is lost; remove the ' +
+        'attribute and use a pressed handle button, ' +
+        'move buttons or arrow keys, and a live ' +
+        'region announcing the new position instead',
       element: tag, px: 0});
   });
   return findings;

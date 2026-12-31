@@ -1264,6 +1264,24 @@ text, disabled controls, `tabindex="-1"` elements and hidden
 or `aria-hidden` content pass. One finding per `role="text"`
 element, naming the focusable descendants it contains.
 
+The aria-braille-equivalent check flags a non-empty
+`aria-braillelabel` with no accessible name, or a non-empty
+`aria-brailleroledescription` with no non-empty
+`aria-roledescription`, the axe `aria-braille-equivalent` rule
+(WCAG 4.1.2). The braille attributes only shorten a standard
+name or role description for a braille display, where long
+text is slow to read cell by cell; without the standard
+equivalent there is nothing to shorten, speech users get no
+name or role description at all, and browsers may ignore the
+braille value. Write the full name first, from `aria-label`,
+`aria-labelledby`, an associated `<label>`, `alt`, a button
+input's `value`, or text content on an element named from its
+content, then add the braille short form only if it helps.
+Text inside a plain `<div>` does not name it, and neither
+does a `title`. Empty braille values and hidden or
+`aria-hidden` elements pass. One finding per element, naming
+every braille attribute left without its equivalent.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

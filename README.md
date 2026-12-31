@@ -1237,6 +1237,21 @@ treegrid. Matching `aria-checked`, treegrid rows, plain
 rows, and hidden or `aria-hidden` elements pass. One
 finding per element, naming the offending attributes.
 
+The aria-deprecated-attr check flags `aria-grabbed` and
+`aria-dropeffect`, ARIA 1.0's drag-and-drop states, deprecated
+in ARIA 1.1 because assistive technology never announced them
+reliably (WCAG 4.1.2). Markup still carrying them looks
+accessible while a screen reader user hears nothing about what
+is picked up or where it can drop. Remove both attributes and
+say it with supported means instead: a handle button whose
+pressed state means picked up, move up/down buttons or arrow
+keys, and a live region announcing the new position. Any value
+counts, including `aria-grabbed="false"` and
+`aria-dropeffect="none"`, because both still promise the
+retired behaviour. Hidden, `aria-hidden` and `display:none`
+elements pass. One finding per element, naming the attributes
+it uses.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

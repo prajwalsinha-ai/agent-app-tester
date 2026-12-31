@@ -4684,3 +4684,65 @@ def test_reachable_and_static_frames_not_flagged(
         '<iframe title="E" tabindex="-1" hidden '
         'srcdoc="<button>Hidden</button>"></iframe>'
         '</main>') == []
+
+def aria_conditional_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Conditional page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style></head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-conditional-attr"]
+
+
+def test_conditional_attr_misuse_flagged(browser, tmp_path):
+    # aria-checked contradicting a native checkbox and
+    # radio, and tree attributes on plain table and
+    # grid rows, are each flagged.
+    found = aria_conditional_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<label><input type="checkbox" '
+        'aria-checked="true"> Terms</label>'
+        '<label><input type="radio" name="p" checked '
+        'aria-checked="false"> Card</label>'
+        '<table><tr aria-expanded="false">'
+        '<td>Order</td></tr>'
+        '<tr aria-level="2" aria-posinset="1" '
+        'aria-setsize="3"><td>Item</td></tr></table>'
+        '<div role="grid"><div role="row" '
+        'aria-expanded="true">'
+        '<span role="gridcell">Cell</span></div></div>'
+        '</main>')
+    assert len(found) == 5
+    assert all(f["severity"] == "major" for f in found)
+    assert 'aria-checked="true"' in found[0]["detail"]
+    assert "not checked" in found[0]["detail"]
+    assert "aria-level" in found[3]["detail"]
+    assert "aria-setsize" in found[3]["detail"]
+
+
+def test_conditional_attr_correct_use_not_flagged(
+        browser, tmp_path):
+    # Matching aria-checked, a treegrid row with tree
+    # attributes, a plain row, and hidden misuse pass.
+    assert aria_conditional_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<label><input type="checkbox" checked '
+        'aria-checked="true"> Terms</label>'
+        '<label><input type="radio" name="p" '
+        'aria-checked="false"> Card</label>'
+        '<table role="treegrid">'
+        '<tr aria-expanded="true" aria-level="1" '
+        'aria-posinset="1" aria-setsize="2">'
+        '<td>Order</td></tr></table>'
+        '<table><tr><td>Plain</td></tr></table>'
+        '<div hidden><label>'
+        '<input type="checkbox" aria-checked="true">'
+        ' Hidden</label></div>'
+        '</main>') == []

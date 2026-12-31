@@ -4746,3 +4746,55 @@ def test_conditional_attr_correct_use_not_flagged(
         '<input type="checkbox" aria-checked="true">'
         ' Hidden</label></div>'
         '</main>') == []
+
+def aria_deprecated_attr_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Deprecated attr page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style></head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-deprecated-attr"]
+
+
+def test_deprecated_drag_attrs_flagged(browser, tmp_path):
+    # aria-grabbed true and false, aria-dropeffect on a
+    # drop target, and both together are each flagged.
+    found = aria_deprecated_attr_findings(
+        browser, tmp_path,
+        '<main><h1>Board</h1><ul>'
+        '<li aria-grabbed="true">Card one</li>'
+        '<li aria-grabbed="false">Card two</li></ul>'
+        '<div aria-dropeffect="move">Drop here</div>'
+        '<div aria-grabbed="false" '
+        'aria-dropeffect="none">Both</div>'
+        '</main>')
+    assert len(found) == 4
+    assert all(f["severity"] == "minor" for f in found)
+    assert 'aria-grabbed="true"' in found[0]["detail"]
+    assert "Card one" in found[0]["detail"]
+    assert 'aria-dropeffect="move"' in found[2]["detail"]
+    assert "aria-grabbed" in found[3]["detail"]
+    assert "aria-dropeffect" in found[3]["detail"]
+
+
+def test_no_deprecated_drag_attrs_not_flagged(
+        browser, tmp_path):
+    # A pressed handle button, a plain list, and hidden
+    # or aria-hidden deprecated attributes pass.
+    assert aria_deprecated_attr_findings(
+        browser, tmp_path,
+        '<main><h1>Board</h1><ul>'
+        '<li><button aria-pressed="true">'
+        'Picked up: Card one</button></li>'
+        '<li>Card two</li></ul>'
+        '<div hidden aria-grabbed="true">Hidden</div>'
+        '<div aria-hidden="true">'
+        '<span aria-dropeffect="copy">Decor</span></div>'
+        '<div style="display:none" '
+        'aria-grabbed="false">Gone</div>'
+        '</main>') == []

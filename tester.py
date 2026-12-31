@@ -43,8 +43,10 @@ skip links whose fragment target does not exist,
 text whose colour does not contrast enough
 with its solid background, layout tables
 that still use header cells, a caption, or a
-summary, and deprecated aria-grabbed and
-aria-dropeffect drag-and-drop attributes.
+summary, deprecated aria-grabbed and
+aria-dropeffect drag-and-drop attributes, and
+focusable elements inside role="text", which
+flattens them to plain text.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -4451,6 +4453,82 @@ CHECK_JS = """() => {
         'attribute and use a pressed handle button, ' +
         'move buttons or arrow keys, and a live ' +
         'region announcing the new position instead',
+      element: tag, px: 0});
+  });
+  // Aria text: role="text" asks assistive technology
+  // to treat the whole subtree as one flat string of
+  // plain text (the axe aria-text rule). That is a
+  // VoiceOver workaround for split text nodes, but it
+  // also strips the semantics of everything inside,
+  // so a link, button or field in there stays in the
+  // tab order while a screen reader announces it as
+  // mere words with no name, role or way to activate
+  // it. Move focusable elements outside the
+  // role="text" element, or drop the role. Static
+  // text, disabled controls, tabindex="-1" (not in
+  // the tab order) and hidden or aria-hidden content
+  // pass. A nested role="text" reports its own
+  // focusable descendants, so the outer one does not
+  // double-count them. One finding per role="text"
+  // element, naming the focusable descendants.
+  document.querySelectorAll('[role]').forEach(el => {
+    const role = (el.getAttribute('role') || '')
+      .trim().toLowerCase().split(/\\s+/)[0];
+    if (role !== 'text') return;
+    if (!conditionalVisible(el)) return;
+    const focusable = Array.from(el.querySelectorAll(
+      'a[href], area[href], button, input, select, ' +
+      'textarea, iframe, [contenteditable], [tabindex]'))
+      .filter(node => {
+        for (let up = node.parentElement;
+             up && up !== el; up = up.parentElement) {
+          const upRole = (up.getAttribute('role') || '')
+            .trim().toLowerCase().split(/\\s+/)[0];
+          if (upRole === 'text') return false;
+        }
+        if (node.disabled) return false;
+        if (node.tagName === 'INPUT' &&
+            (node.type || '').toLowerCase() === 'hidden')
+          return false;
+        if (node.getAttribute('contenteditable') ===
+            'false' && !node.hasAttribute('tabindex') &&
+            !['A', 'AREA', 'BUTTON', 'INPUT', 'SELECT',
+              'TEXTAREA', 'IFRAME']
+              .includes(node.tagName)) return false;
+        if (node.hasAttribute('tabindex')) {
+          const tab = parseInt(
+            node.getAttribute('tabindex'), 10);
+          if (!(tab >= 0) &&
+              !['A', 'AREA', 'BUTTON', 'INPUT',
+                'SELECT', 'TEXTAREA', 'IFRAME']
+                .includes(node.tagName) &&
+              node.getAttribute('contenteditable') !==
+                'true' &&
+              node.getAttribute('contenteditable') !==
+                '') return false;
+          if (tab < 0) return false;
+        }
+        return conditionalVisible(node);
+      });
+    if (!focusable.length) return;
+    const tag = el.tagName.toLowerCase();
+    const names = focusable.map(node => {
+      const label = (node.textContent ||
+        node.getAttribute('aria-label') ||
+        node.value || '').trim()
+        .replace(/\\s+/g, ' ').slice(0, 30);
+      return '<' + node.tagName.toLowerCase() + '>' +
+        (label ? ' "' + label + '"' : '');
+    });
+    findings.push({type: 'aria-text',
+      severity: 'major',
+      detail: '<' + tag + ' role="text"> contains ' +
+        'focusable ' + names.join(', ') +
+        ', but role="text" flattens its subtree to ' +
+        'plain text, so a screen reader announces ' +
+        'the control as mere words with no way to ' +
+        'activate it; move it outside the ' +
+        'role="text" element or drop the role',
       element: tag, px: 0});
   });
   return findings;

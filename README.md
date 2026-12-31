@@ -1252,6 +1252,18 @@ retired behaviour. Hidden, `aria-hidden` and `display:none`
 elements pass. One finding per element, naming the attributes
 it uses.
 
+The aria-text check flags focusable elements inside
+`role="text"`, the axe `aria-text` rule. That role asks
+assistive technology to treat the whole subtree as one flat
+string of plain text, a VoiceOver workaround for split text
+nodes, so a link, button or field inside stays in the tab
+order while a screen reader announces it as mere words with
+no name, role or way to activate it. Move focusable elements
+outside the `role="text"` element, or drop the role. Static
+text, disabled controls, `tabindex="-1"` elements and hidden
+or `aria-hidden` content pass. One finding per `role="text"`
+element, naming the focusable descendants it contains.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

@@ -46,7 +46,9 @@ that still use header cells, a caption, or a
 summary, deprecated aria-grabbed and
 aria-dropeffect drag-and-drop attributes, and
 focusable elements inside role="text", which
-flattens them to plain text.
+flattens them to plain text, and braille label or
+role-description attributes with no standard name
+or role description for them to shorten.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -4529,6 +4531,104 @@ CHECK_JS = """() => {
         'the control as mere words with no way to ' +
         'activate it; move it outside the ' +
         'role="text" element or drop the role',
+      element: tag, px: 0});
+  });
+  // Aria braille equivalent: aria-braillelabel and
+  // aria-brailleroledescription only shorten a standard
+  // accessible name or role description for a braille
+  // display, where long text is slow to read cell by
+  // cell (the axe aria-braille-equivalent rule, WCAG
+  // 4.1.2). Without the standard equivalent there is
+  // nothing to shorten: speech users get no name or
+  // role description at all, and browsers may ignore
+  // the braille value. A braille label needs a real
+  // accessible name (aria-label, aria-labelledby
+  // pointing at real text, an associated label, alt
+  // text, a button input's value, or text content on
+  // an element named from its content); text inside
+  // a plain div does not name it, and neither does a
+  // title. A braille role description needs a
+  // non-empty aria-roledescription. Empty braille
+  // values, and hidden or aria-hidden elements,
+  // pass. One finding per element, naming every
+  // braille attribute left without its equivalent.
+  document.querySelectorAll(
+      '[aria-braillelabel], ' +
+      '[aria-brailleroledescription]').forEach(el => {
+    const brailleLabel = (el.getAttribute(
+      'aria-braillelabel') || '').trim();
+    const brailleRole = (el.getAttribute(
+      'aria-brailleroledescription') || '').trim();
+    if (!brailleLabel && !brailleRole) return;
+    if (!conditionalVisible(el)) return;
+    const missing = [];
+    if (brailleLabel) {
+      let named = (el.getAttribute('aria-label') ||
+        '').trim();
+      if (!named) {
+        const labelledby = (el.getAttribute(
+          'aria-labelledby') || '').trim()
+          .split(/\\s+/).filter(Boolean);
+        named = labelledby.some(id => {
+          const ref = document.getElementById(id);
+          return ref && (ref.textContent || '').trim();
+        });
+      }
+      if (!named && el.labels) {
+        named = Array.from(el.labels).some(
+          l => (l.textContent || '').trim());
+      }
+      if (!named) {
+        named = (el.getAttribute('alt') || '').trim();
+      }
+      const type = (el.getAttribute('type') || '')
+        .toLowerCase();
+      if (!named && el.tagName === 'INPUT' &&
+          ['button', 'submit', 'reset'].includes(type)) {
+        named = (el.value || '').trim() ||
+          (!el.hasAttribute('value') &&
+           type !== 'button');
+      }
+      if (!named) {
+        const role = (el.getAttribute('role') || '')
+          .trim().toLowerCase().split(/\\s+/)[0];
+        const fromContent = ['BUTTON', 'A', 'SUMMARY',
+          'H1', 'H2', 'H3', 'H4', 'H5', 'H6']
+          .includes(el.tagName) ||
+          ['button', 'link', 'heading', 'tab',
+           'menuitem', 'menuitemcheckbox',
+           'menuitemradio', 'option', 'checkbox',
+           'radio', 'switch', 'treeitem']
+            .includes(role);
+        if (fromContent) {
+          const clone = el.cloneNode(true);
+          clone.querySelectorAll(
+            '[aria-hidden="true"]')
+            .forEach(n => n.remove());
+          named = (clone.textContent || '').trim();
+        }
+      }
+      if (!named) missing.push('aria-braillelabel="' +
+        brailleLabel.slice(0, 40) + '" has no ' +
+        'accessible name to shorten');
+    }
+    if (brailleRole &&
+        !(el.getAttribute('aria-roledescription') ||
+          '').trim()) {
+      missing.push('aria-brailleroledescription="' +
+        brailleRole.slice(0, 40) + '" has no ' +
+        'aria-roledescription to shorten');
+    }
+    if (!missing.length) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'aria-braille-equivalent',
+      severity: 'major',
+      detail: '<' + tag + '> ' + missing.join(' and ') +
+        ', so only a braille display gets the short ' +
+        'form while speech users get nothing and the ' +
+        'braille value may be ignored; add the ' +
+        'standard name or aria-roledescription first, ' +
+        'or remove the braille attribute',
       element: tag, px: 0});
   });
   return findings;

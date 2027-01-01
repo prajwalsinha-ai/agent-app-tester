@@ -1282,6 +1282,20 @@ does a `title`. Empty braille values and hidden or
 `aria-hidden` elements pass. One finding per element, naming
 every braille attribute left without its equivalent.
 
+The avoid-inline-spacing check flags inline `letter-spacing`,
+`word-spacing` or `line-height` set with `!important` below
+the amounts WCAG 1.4.12 lets readers apply with their own
+stylesheet (letter spacing 0.12em, word spacing 0.16em, line
+height 1.5), the axe `avoid-inline-spacing` rule. An inline
+`!important` beats a reader stylesheet, so cramped spacing
+locked that way cannot be widened by someone who needs more
+room between letters, words or lines to read. Drop the
+`!important`, or move the spacing into a stylesheet rule a
+reader can override. Values at or above the WCAG amounts,
+plain inline styles, a line height on text that fits on one
+line, and hidden elements pass. One finding per element,
+naming every locked property on it.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

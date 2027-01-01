@@ -48,7 +48,9 @@ aria-dropeffect drag-and-drop attributes, and
 focusable elements inside role="text", which
 flattens them to plain text, and braille label or
 role-description attributes with no standard name
-or role description for them to shorten.
+or role description for them to shorten, and inline
+text-spacing styles locked with !important below the
+amounts WCAG 1.4.12 lets readers set for themselves.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -4629,6 +4631,79 @@ CHECK_JS = """() => {
         'braille value may be ignored; add the ' +
         'standard name or aria-roledescription first, ' +
         'or remove the braille attribute',
+      element: tag, px: 0});
+  });
+  // Avoid inline spacing: WCAG 1.4.12 lets readers widen
+  // line height to 1.5, letter spacing to 0.12em and word
+  // spacing to 0.16em with their own stylesheet. An inline
+  // style marked !important beats that override, so a value
+  // below those amounts locks the spacing in (the axe
+  // avoid-inline-spacing rule). Values at or above the
+  // amounts, plain inline styles a reader stylesheet can
+  // still beat, hidden elements and elements with no text
+  // pass. Line height only counts when the text wraps onto
+  // more than one line. One finding per element.
+  document.querySelectorAll('[style]').forEach(el => {
+    if (!(el.textContent || '').trim()) return;
+    if (!conditionalVisible(el)) return;
+    const cs = getComputedStyle(el);
+    const fontPx = parseFloat(cs.fontSize) || 16;
+    const rootPx = parseFloat(getComputedStyle(
+      document.documentElement).fontSize) || 16;
+    const locked = [];
+    const ratio = (prop) => {
+      if (el.style.getPropertyPriority(prop) !==
+          'important') return null;
+      const raw = el.style.getPropertyValue(prop)
+        .trim().toLowerCase();
+      if (!raw) return null;
+      if (raw === 'normal') return 0;
+      const m = raw.match(
+        /^(-?[\d.]+)(px|em|rem|%|pt)?$/);
+      if (!m) return null;
+      const n = parseFloat(m[1]);
+      const unit = m[2] || '';
+      if (unit === 'px') return n / fontPx;
+      if (unit === 'pt') return n * 96 / 72 / fontPx;
+      if (unit === 'em') return n;
+      if (unit === 'rem') return n * rootPx / fontPx;
+      if (unit === '%') return n / 100;
+      return n;
+    };
+    const letter = ratio('letter-spacing');
+    if (letter !== null && letter < 0.12) {
+      locked.push('letter-spacing: ' +
+        el.style.getPropertyValue('letter-spacing')
+          .trim() + ' !important');
+    }
+    const word = ratio('word-spacing');
+    if (word !== null && word < 0.16) {
+      locked.push('word-spacing: ' +
+        el.style.getPropertyValue('word-spacing')
+          .trim() + ' !important');
+    }
+    const line = ratio('line-height');
+    if (line !== null && line < 1.5) {
+      const linePx = line > 0 ? line * fontPx
+        : parseFloat(cs.lineHeight) || fontPx;
+      if (el.getBoundingClientRect().height >
+          linePx * 1.5) {
+        locked.push('line-height: ' +
+          el.style.getPropertyValue('line-height')
+            .trim() + ' !important');
+      }
+    }
+    if (!locked.length) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'avoid-inline-spacing',
+      severity: 'major',
+      detail: '<' + tag + '> locks ' +
+        locked.join(', ') +
+        ' inline, so a reader stylesheet cannot widen ' +
+        'the spacing to the WCAG 1.4.12 amounts ' +
+        '(line-height 1.5, letter-spacing 0.12em, ' +
+        'word-spacing 0.16em); drop the !important or ' +
+        'move the spacing into a stylesheet rule',
       element: tag, px: 0});
   });
   return findings;

@@ -1296,6 +1296,23 @@ plain inline styles, a line height on text that fits on one
 line, and hidden elements pass. One finding per element,
 naming every locked property on it.
 
+The focus-order-semantics check flags a non-native element put in
+the Tab order with `tabindex="0"` or above but no role that says
+what it does, the axe `focus-order-semantics` rule (an experimental
+best practice supporting WCAG 1.3.1 and 2.4.3, hence minor). A
+clickable card built as `<div tabindex="0">` is the usual case: a
+screen reader announces its text and nothing else, so a keyboard
+user lands on a stop with no idea whether Enter, Space or typing
+does anything. Use a native `<button>` or `<a href>`, add the
+widget role the behaviour matches (with its keyboard support),
+name a scrollable area `role="region"` with a label, or drop the
+`tabindex` if it does nothing. Widget, landmark and tooltip
+roles pass, as do native controls, `contenteditable` fields,
+`tabindex="-1"` (script focus only) and hidden or `aria-hidden`
+elements. `role="presentation"`/`"none"` and invalid roles are
+left to their own checks so nothing is reported twice. One
+finding per unnamed Tab stop.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

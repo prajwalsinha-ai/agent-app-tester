@@ -1313,6 +1313,18 @@ elements. `role="presentation"`/`"none"` and invalid roles are
 left to their own checks so nothing is reported twice. One
 finding per unnamed Tab stop.
 
+The aria-treeitem-name check flags a `role="treeitem"` element
+with no accessible name, the axe `aria-treeitem-name` rule (a
+best practice supporting WCAG 4.1.2). A treeitem is one node in
+a tree such as a file explorer or nested menu, so an unnamed
+node is announced only by its level and position and cannot be
+told from the other nodes. Its own text or the `alt` of an
+image inside it names it, as do `aria-label`, `aria-labelledby`
+pointing at real text, and a `title`. Text inside a nested
+treeitem or group names those child nodes, not the parent, so a
+parent holding only named children is still flagged. Hidden and
+`aria-hidden` treeitems pass. One finding per unnamed treeitem.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

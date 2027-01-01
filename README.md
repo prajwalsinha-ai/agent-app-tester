@@ -1325,6 +1325,18 @@ treeitem or group names those child nodes, not the parent, so a
 parent holding only named children is still flagged. Hidden and
 `aria-hidden` treeitems pass. One finding per unnamed treeitem.
 
+The aria-tab-name check flags a `role="tab"` element with no
+accessible name, the axe `aria-tab-name` rule (WCAG 4.1.2). A tab
+is how a user picks which panel to see, so an unnamed tab is
+announced only by its position in the tab list, such as "tab,
+selected, 1 of 3", and voice control has no words to say to pick
+it; icon-only tabs are the usual case. Its own text or the `alt`
+of an image inside it names it, as do `aria-label`,
+`aria-labelledby` pointing at real text, and a `title`. A native
+`<button role="tab">` is left to the control-name check so it is
+not reported twice. Hidden and `aria-hidden` tabs pass. One
+finding per unnamed tab.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

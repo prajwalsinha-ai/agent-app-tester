@@ -5089,3 +5089,55 @@ def test_named_treeitems_not_flagged(browser, tmp_path):
         '<div role="treeitem"></div></div>'
         '<div role="treeitem" style="display:none"></div>'
         '</div></main>') == []
+
+
+def aria_tab_name_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Tabs page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+button,a{{display:inline-block;min-width:44px;min-height:44px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-tab-name"]
+
+
+def test_unnamed_tabs_flagged(browser, tmp_path):
+    # An empty tab, an icon-only one, one with an empty
+    # aria-label, and one labelled by a missing id are
+    # each flagged.
+    found = aria_tab_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1><div role="tablist">'
+        '<div role="tab"></div>'
+        '<div role="tab"><img src="f.png" alt=""></div>'
+        '<div role="tab" aria-label="  "></div>'
+        '<div role="tab" aria-labelledby="missing"></div>'
+        '</div></main>')
+    assert len(found) == 4
+    assert all(f["severity"] == "major" for f in found)
+    assert "no accessible name" in found[0]["detail"]
+
+
+def test_named_tabs_not_flagged(browser, tmp_path):
+    # Text content, aria-label, aria-labelledby, a title,
+    # an image alt, a native button tab (left to
+    # control-name), and hidden or aria-hidden tabs pass.
+    assert aria_tab_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1><span id="lbl">Reports</span>'
+        '<div role="tablist">'
+        '<div role="tab">Documents</div>'
+        '<div role="tab" aria-label="Pictures"></div>'
+        '<div role="tab" aria-labelledby="lbl"></div>'
+        '<div role="tab" title="Downloads"></div>'
+        '<div role="tab"><img src="f.png" alt="Music"></div>'
+        '<button role="tab"></button>'
+        '<div role="tab" hidden></div>'
+        '<div aria-hidden="true"><div role="tab"></div></div>'
+        '<div role="tab" style="display:none"></div>'
+        '</div></main>') == []

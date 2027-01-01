@@ -5032,3 +5032,60 @@ def test_named_tab_stops_not_flagged(browser, tmp_path):
         '<div tabindex="0" role="presentation">Decor</div>'
         '<div tabindex="0" role="buton">Typo role</div>'
         '</main>') == []
+
+
+def aria_treeitem_name_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Tree page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+button,a{{display:inline-block;min-width:44px;min-height:44px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "aria-treeitem-name"]
+
+
+def test_unnamed_treeitems_flagged(browser, tmp_path):
+    # An empty treeitem, an icon-only one, one with an
+    # empty aria-label, one labelled by a missing id, and
+    # a parent holding only a named child are each
+    # flagged; the named child itself is not.
+    found = aria_treeitem_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1><div role="tree">'
+        '<div role="treeitem"></div>'
+        '<div role="treeitem"><img src="f.png" alt=""></div>'
+        '<div role="treeitem" aria-label="  "></div>'
+        '<div role="treeitem" aria-labelledby="missing"></div>'
+        '<div role="treeitem"><div role="group">'
+        '<div role="treeitem">Child file</div>'
+        '</div></div>'
+        '</div></main>')
+    assert len(found) == 5
+    assert all(f["severity"] == "major" for f in found)
+    assert "no accessible name" in found[0]["detail"]
+
+
+def test_named_treeitems_not_flagged(browser, tmp_path):
+    # Text content, aria-label, aria-labelledby, a title,
+    # an image alt, and hidden or aria-hidden treeitems
+    # all pass.
+    assert aria_treeitem_name_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1><span id="lbl">Reports</span>'
+        '<div role="tree">'
+        '<div role="treeitem">Documents</div>'
+        '<div role="treeitem" aria-label="Pictures"></div>'
+        '<div role="treeitem" aria-labelledby="lbl"></div>'
+        '<div role="treeitem" title="Downloads"></div>'
+        '<div role="treeitem">'
+        '<img src="f.png" alt="Music"></div>'
+        '<div role="treeitem" hidden></div>'
+        '<div aria-hidden="true">'
+        '<div role="treeitem"></div></div>'
+        '<div role="treeitem" style="display:none"></div>'
+        '</div></main>') == []

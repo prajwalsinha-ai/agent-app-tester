@@ -4915,3 +4915,63 @@ def test_braille_with_equivalent_not_flagged(browser, tmp_path):
         '<div aria-hidden="true">'
         '<span aria-braillelabel="decor"></span></div>'
         '</main>') == []
+
+
+def avoid_inline_spacing_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Spacing page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+</style></head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "avoid-inline-spacing"]
+
+
+def test_locked_inline_spacing_flagged(browser, tmp_path):
+    # Inline !important spacing below the WCAG 1.4.12
+    # amounts: tight letter spacing, normal word spacing,
+    # and a cramped line height on wrapping text.
+    found = avoid_inline_spacing_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<p style="letter-spacing: 0.02em !important">'
+        'Tight letters here</p>'
+        '<p style="word-spacing: normal !important">'
+        'Normal words here</p>'
+        '<p style="width: 120px; '
+        'line-height: 1.1 !important">'
+        'This paragraph wraps onto several lines so the '
+        'locked line height really matters</p>'
+        '</main>')
+    assert len(found) == 3
+    assert all(f["severity"] == "major" for f in found)
+    assert "letter-spacing" in found[0]["detail"]
+    assert "word-spacing" in found[1]["detail"]
+    assert "line-height" in found[2]["detail"]
+
+
+def test_overridable_spacing_not_flagged(browser, tmp_path):
+    # Spacing at or above the WCAG amounts, plain inline
+    # styles a reader stylesheet can beat, a single-line
+    # line height, and hidden locked spacing all pass.
+    assert avoid_inline_spacing_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<p style="letter-spacing: 0.12em !important">'
+        'Wide enough letters</p>'
+        '<p style="word-spacing: 0.2em !important">'
+        'Wide enough words</p>'
+        '<p style="width: 120px; '
+        'line-height: 1.5 !important">'
+        'This paragraph wraps onto several lines at a '
+        'generous locked height</p>'
+        '<p style="letter-spacing: 0.01em">'
+        'Plain inline style</p>'
+        '<p style="line-height: 1.1 !important">One line</p>'
+        '<p hidden style="letter-spacing: 0 !important">'
+        'Hidden text</p>'
+        '</main>') == []

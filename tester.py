@@ -4772,6 +4772,55 @@ CHECK_JS = """() => {
         (text ? ': "' + text + '"' : ''),
       element: tag, px: 0});
   });
+  // Aria treeitem name: a treeitem is one node in a tree
+  // (a file explorer, a nested menu), so with no
+  // accessible name a screen reader announces only its
+  // level and position and the user cannot tell one node
+  // from another (the axe aria-treeitem-name rule, a
+  // best practice supporting WCAG 4.1.2). Unlike a meter,
+  // a treeitem is named from its own content: its text,
+  // or the alt of an image inside it, counts, as do
+  // aria-label, aria-labelledby pointing at real text,
+  // and a title. Text inside a nested treeitem or group
+  // belongs to those child nodes, not to this one, so a
+  // parent holding only named children is still unnamed.
+  // Hidden and aria-hidden treeitems pass. One finding
+  // per unnamed treeitem.
+  document.querySelectorAll('[role]').forEach(el => {
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\s+/)[0];
+    if (role !== 'treeitem') return;
+    if (!conditionalVisible(el)) return;
+    if ((el.getAttribute('aria-label') || '').trim()) return;
+    const labelledby = (el.getAttribute('aria-labelledby') || '')
+      .trim().split(/\s+/).filter(Boolean);
+    if (labelledby.some(id => {
+      const target = document.getElementById(id);
+      return target && (target.textContent || '').trim();
+    })) return;
+    if ((el.getAttribute('title') || '').trim()) return;
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll(
+      '[role="treeitem"], [role="group"], ' +
+      '[aria-hidden="true"], [hidden], script, style')
+      .forEach(node => node.remove());
+    const ownText = (clone.textContent || '').trim();
+    const imgAlt = Array.from(clone.querySelectorAll('img'))
+      .some(img => (img.getAttribute('alt') || '').trim());
+    if (ownText || imgAlt) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'aria-treeitem-name',
+      severity: 'major',
+      detail: '<' + tag + ' role="treeitem"> has no ' +
+        'accessible name, so a screen reader announces ' +
+        'only its level and position in the tree and the ' +
+        'user cannot tell it from the other nodes; put ' +
+        'its label text inside it, or add an aria-label ' +
+        'or an aria-labelledby pointing at the label ' +
+        '(text in nested child treeitems names those ' +
+        'children, not this node)',
+      element: tag, px: 0});
+  });
   return findings;
 }"""
 

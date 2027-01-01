@@ -50,7 +50,9 @@ flattens them to plain text, and braille label or
 role-description attributes with no standard name
 or role description for them to shorten, and inline
 text-spacing styles locked with !important below the
-amounts WCAG 1.4.12 lets readers set for themselves.
+amounts WCAG 1.4.12 lets readers set for themselves, and
+non-native elements put in the Tab order with no role
+that says what they do.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -4704,6 +4706,70 @@ CHECK_JS = """() => {
         '(line-height 1.5, letter-spacing 0.12em, ' +
         'word-spacing 0.16em); drop the !important or ' +
         'move the spacing into a stylesheet rule',
+      element: tag, px: 0});
+  });
+  // Focus order semantics: a non-native element put in the
+  // Tab order with tabindex 0 or above but no role that says
+  // what it does (the axe focus-order-semantics rule, an
+  // experimental best practice supporting WCAG 1.3.1 and
+  // 2.4.3, hence minor). A clickable card built as
+  // <div tabindex="0"> is the usual case: a screen reader
+  // announces its text and nothing else, so a keyboard user
+  // lands on a stop with no idea whether Enter, Space or
+  // typing does anything. Use a native button or link, add
+  // the widget role the behaviour matches (with its keys),
+  // name a scrollable area role="region" with a label, or
+  // drop the tabindex if it does nothing. Widget, landmark
+  // and tooltip roles pass, as do native controls,
+  // contenteditable fields, tabindex="-1" (script focus
+  // only) and hidden or aria-hidden elements.
+  // role="presentation"/"none" and invalid roles are left
+  // to their own checks so nothing is reported twice.
+  const focusRoles = new Set(['button', 'link', 'checkbox',
+    'radio', 'switch', 'tab', 'menuitem',
+    'menuitemcheckbox', 'menuitemradio', 'option',
+    'textbox', 'searchbox', 'combobox', 'listbox',
+    'slider', 'spinbutton', 'scrollbar', 'menu',
+    'menubar', 'tree', 'treeitem', 'treegrid', 'grid',
+    'dialog', 'alertdialog', 'region', 'navigation',
+    'main', 'banner', 'contentinfo', 'complementary',
+    'search', 'form', 'tooltip', 'application',
+    'document', 'log', 'status', 'timer']);
+  document.querySelectorAll('[tabindex]').forEach(el => {
+    const raw = (el.getAttribute('tabindex') || '').trim();
+    if (!/^[+-]?\\d+$/.test(raw) || parseInt(raw, 10) < 0) {
+      return;
+    }
+    if (el.matches('a[href], button, input, select, ' +
+        'textarea, summary, iframe, audio[controls], ' +
+        'video[controls]')) return;
+    if (el.hasAttribute('contenteditable') &&
+        el.getAttribute('contenteditable') !== 'false') {
+      return;
+    }
+    if (!conditionalVisible(el)) return;
+    const role = (el.getAttribute('role') || '').trim()
+      .toLowerCase().split(/\\s+/)[0] || '';
+    if (focusRoles.has(role)) return;
+    if (role === 'presentation' || role === 'none') return;
+    // An unknown role is the aria-roles check's finding.
+    if (role && typeof validRoles !== 'undefined' &&
+        !validRoles.has(role)) return;
+    const tag = el.tagName.toLowerCase();
+    const text = (el.textContent ||
+      el.getAttribute('aria-label') || '').trim()
+      .replace(/\\s+/g, ' ').slice(0, 40);
+    findings.push({type: 'focus-order-semantics',
+      severity: 'minor',
+      detail: '<' + tag + '> is in the Tab order ' +
+        '(tabindex="' + parseInt(raw, 10) + '") but ' +
+        (role ? 'role="' + role + '" does not say what ' +
+          'it does' : 'has no role saying what it does') +
+        ', so a screen reader announces its text with ' +
+        'no hint what pressing a key will do; use a ' +
+        'native button or link, add the matching widget ' +
+        'role, or remove the tabindex' +
+        (text ? ': "' + text + '"' : ''),
       element: tag, px: 0});
   });
   return findings;

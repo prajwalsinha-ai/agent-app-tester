@@ -4975,3 +4975,60 @@ def test_overridable_spacing_not_flagged(browser, tmp_path):
         '<p hidden style="letter-spacing: 0 !important">'
         'Hidden text</p>'
         '</main>') == []
+
+
+def focus_order_semantics_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Focus page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+button,a{{display:inline-block;min-width:44px;min-height:44px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "focus-order-semantics"]
+
+
+def test_tab_stop_without_role_flagged(browser, tmp_path):
+    # A clickable card, a paragraph and a heading in the
+    # Tab order with no interactive role, plus a generic
+    # role that says nothing, are each flagged.
+    found = focus_order_semantics_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div tabindex="0">Open the report</div>'
+        '<p tabindex="0">Read me first</p>'
+        '<h2 tabindex="0">Section title</h2>'
+        '<span tabindex="0" role="generic">Mystery stop</span>'
+        '</main>')
+    assert len(found) == 4
+    assert all(f["severity"] == "minor" for f in found)
+    assert "no role" in found[0]["detail"]
+    assert "Open the report" in found[0]["detail"]
+    assert 'role="generic"' in found[3]["detail"]
+
+
+def test_named_tab_stops_not_flagged(browser, tmp_path):
+    # Widget and region roles, native controls,
+    # contenteditable, script-only focus, and hidden or
+    # aria-hidden stops pass. Presentation and invalid
+    # roles belong to their own checks, not this one.
+    assert focus_order_semantics_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<div tabindex="0" role="button">Open</div>'
+        '<div tabindex="0" role="region" '
+        'aria-label="Long code sample">code</div>'
+        '<button tabindex="0">Save</button>'
+        '<a href="#x" tabindex="0">Link</a>'
+        '<div contenteditable tabindex="0">Edit me</div>'
+        '<div tabindex="-1">Script focus only</div>'
+        '<div tabindex="0" hidden>Gone</div>'
+        '<div aria-hidden="true">'
+        '<div tabindex="0">Not announced</div></div>'
+        '<div tabindex="0" role="presentation">Decor</div>'
+        '<div tabindex="0" role="buton">Typo role</div>'
+        '</main>') == []

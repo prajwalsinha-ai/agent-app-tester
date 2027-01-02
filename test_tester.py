@@ -5215,3 +5215,66 @@ def test_headed_and_small_tables_not_flagged(browser, tmp_path):
         browser, tmp_path,
         "<main><h1>Site</h1>" + col_headed + row_headed +
         small + empties + hidden + layout + "</main>") == []
+
+
+def link_in_text_block_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Link page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px;color:#111}}
+button,a{{display:inline-block;min-width:44px;min-height:44px}}
+.plain{{color:#144a8a;text-decoration:none}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "link-in-text-block"]
+
+
+def test_colour_only_links_in_text_flagged(browser, tmp_path):
+    # A colour-only link in a paragraph and one in a list
+    # item are each flagged; the colour contrasts with
+    # the white background but not enough with the
+    # surrounding near-black text.
+    found = link_in_text_block_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1>'
+        '<p>Read the <a class="plain" href="/guide">guide</a> '
+        'before you start the setup today.</p>'
+        '<ul><li>See the <a class="plain" href="/faq">'
+        'answers</a> for the common questions.</li></ul>'
+        '</main>')
+    assert len(found) == 2
+    assert all(f["severity"] == "major" for f in found)
+    assert "only by colour" in found[0]["detail"]
+
+
+def test_distinguishable_and_standalone_links_not_flagged(
+        browser, tmp_path):
+    # Underlined, bold, bordered and strongly contrasting
+    # links in text pass, as do a standalone navigation
+    # link, a list item that is only a link, and hidden
+    # or aria-hidden colour-only links.
+    assert link_in_text_block_findings(
+        browser, tmp_path,
+        '<main><h1>Site</h1><nav><ul>'
+        '<li><a class="plain" href="/">Home</a></li>'
+        '</ul></nav>'
+        '<p>Read the <a href="/guide" '
+        'style="color:#144a8a">underlined guide</a> first.</p>'
+        '<p>Read the <a class="plain" href="/guide" '
+        'style="font-weight:700">bold guide</a> first.</p>'
+        '<p>Read the <a class="plain" href="/guide" '
+        'style="border-bottom:2px solid #144a8a">'
+        'bordered guide</a> first.</p>'
+        '<p style="color:#999999">Read the '
+        '<a href="/guide" style="color:#0000cc;'
+        'text-decoration:none">bright guide</a> first.</p>'
+        '<p hidden>Read the <a class="plain" href="/guide">'
+        'hidden guide</a> first.</p>'
+        '<p aria-hidden="true">Read the '
+        '<a class="plain" href="/guide">muted guide</a> '
+        'first.</p>'
+        '</main>') == []

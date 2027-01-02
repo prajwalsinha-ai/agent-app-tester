@@ -50,9 +50,11 @@ flattens them to plain text, and braille label or
 role-description attributes with no standard name
 or role description for them to shorten, and inline
 text-spacing styles locked with !important below the
-amounts WCAG 1.4.12 lets readers set for themselves, and
+amounts WCAG 1.4.12 lets readers set for themselves,
 non-native elements put in the Tab order with no role
-that says what they do.
+that says what they do, and links inside a block of
+text that only colour sets apart from the words around
+them.
 
 No model calls, no cloud phones, nothing leaves your machine. The checks
 are plain JavaScript measurements, so results are reproducible.
@@ -4972,6 +4974,119 @@ CHECK_JS = """() => {
           'attribute: "' + text.slice(0, 40) + '"',
         element: 'td', px: 0});
     });
+  });
+  // Link in text block: a link inside a paragraph, list
+  // item or table cell that only colour sets apart from
+  // the words around it (the axe link-in-text-block
+  // rule, WCAG 1.4.1 Use of Color) is invisible as a
+  // link to anyone who cannot tell that colour apart,
+  // however well it contrasts with the background.
+  // Removing the underline with a site-wide
+  // text-decoration: none is the usual cause. The link
+  // passes with any non-colour cue the surrounding text
+  // does not have (an underline or other decoration, a
+  // top or bottom border, an outline, a background
+  // image, or a different font weight, style, size or
+  // family), with a background at least 3:1 against the
+  // surrounding background, or with link text at least
+  // 3:1 against the surrounding text colour. Standalone
+  // links (navigation, buttons, cards, a list item that
+  // is only the link), image-only links, block-level
+  // links, and hidden or aria-hidden links are not
+  // judged. One finding per colour-only link, quoting
+  // the contrast against the surrounding text.
+  const blockBackground = el => {
+    let node = el;
+    while (node) {
+      const layer = parseColour(
+        getComputedStyle(node).backgroundColor);
+      if (layer && layer.a >= 1) return layer;
+      node = node.parentElement;
+    }
+    return {r: 255, g: 255, b: 255, a: 1};
+  };
+  const colourRatio = (one, two) => {
+    const light = Math.max(luminance(one), luminance(two));
+    const dark = Math.min(luminance(one), luminance(two));
+    return (light + 0.05) / (dark + 0.05);
+  };
+  document.querySelectorAll('a[href], [role="link"]')
+      .forEach(el => {
+    if (!conditionalVisible(el)) return;
+    const cs = getComputedStyle(el);
+    if (!['inline', 'inline-block'].includes(cs.display)) {
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 1 || rect.height <= 1) return;
+    const text = (el.textContent || '').trim()
+      .replace(/\\s+/g, ' ');
+    if (!text) return;
+    const block = el.closest(
+      'p, li, td, th, dd, dt, blockquote, figcaption');
+    if (!block || block === el) return;
+    const clone = block.cloneNode(true);
+    clone.querySelectorAll('a[href], [role="link"], ' +
+      'script, style').forEach(node => node.remove());
+    const surrounding = (clone.textContent || '').trim()
+      .replace(/\\s+/g, ' ');
+    if (!/[A-Za-z]/.test(surrounding)) return;
+    const bcs = getComputedStyle(block);
+    const decorations = style =>
+      (style.textDecorationLine || 'none').split(/\\s+/)
+        .filter(line => line && line !== 'none');
+    const ownDecorations = decorations(cs);
+    const blockDecorations = decorations(bcs);
+    const innerCue = Array.from(el.querySelectorAll('*'))
+      .some(node => {
+        if (!(node.textContent || '').trim()) return false;
+        const ncs = getComputedStyle(node);
+        return decorations(ncs).some(
+            line => !blockDecorations.includes(line)) ||
+          ncs.fontWeight !== bcs.fontWeight ||
+          ncs.fontStyle !== bcs.fontStyle;
+      });
+    const bordered = ['borderTop', 'borderBottom'].some(
+      side => parseFloat(cs[side + 'Width']) > 0 &&
+        !['none', 'hidden'].includes(cs[side + 'Style']));
+    const outlined = parseFloat(cs.outlineWidth) > 0 &&
+      !['none', 'hidden'].includes(cs.outlineStyle);
+    if (innerCue || bordered || outlined ||
+        (cs.backgroundImage &&
+         cs.backgroundImage !== 'none') ||
+        ownDecorations.some(
+          line => !blockDecorations.includes(line)) ||
+        cs.fontWeight !== bcs.fontWeight ||
+        cs.fontStyle !== bcs.fontStyle ||
+        cs.fontFamily !== bcs.fontFamily ||
+        Math.abs(parseFloat(cs.fontSize) -
+          parseFloat(bcs.fontSize)) >= 1) return;
+    const background = blockBackground(block);
+    const linkBackground = parseColour(cs.backgroundColor);
+    if (linkBackground && linkBackground.a > 0 &&
+        colourRatio(over(linkBackground, background),
+          background) >= 3) return;
+    const linkColour = parseColour(
+      cs.webkitTextFillColor || cs.color);
+    const textColour = parseColour(bcs.color);
+    if (!linkColour || !textColour ||
+        linkColour.a === 0 || textColour.a === 0) return;
+    const ratio = colourRatio(over(linkColour, background),
+      over(textColour, background));
+    if (ratio >= 3) return;
+    const tag = el.tagName.toLowerCase();
+    findings.push({type: 'link-in-text-block',
+      severity: 'major',
+      detail: '<' + tag + '> link inside a block of ' +
+        'text is set apart from the surrounding words ' +
+        'only by colour, and that colour contrasts ' +
+        ratio.toFixed(2) + ':1 with the surrounding ' +
+        'text, under the 3:1 minimum, so people who ' +
+        'cannot tell the colours apart cannot see it ' +
+        'is a link; underline links in body text, or ' +
+        'give them a border or a different weight: "' +
+        text.slice(0, 40) + '"',
+      element: tag, px: 0});
   });
   return findings;
 }"""

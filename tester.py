@@ -4866,6 +4866,113 @@ CHECK_JS = """() => {
         'aria-labelledby pointing at the label',
       element: tag, px: 0});
   });
+  // Data cells with no header: in a larger table a value
+  // means little on its own, so a screen reader reads the
+  // row and column headers alongside each cell; a non-empty
+  // <td> with no <th> in its row or column and no headers
+  // attribute is announced as a bare value with no context
+  // (the axe td-has-header rule, WCAG 1.3.1). Header cells
+  // styled as <td> are the usual cause. Only tables larger
+  // than 3 by 3 are checked, since a small table's context
+  // is usually clear from its surroundings. scope narrows
+  // which cells a header heads (col/colgroup down the
+  // column, row/rowgroup across the row), colspan and
+  // rowspan widen it, and a headers attribute is left to
+  // the td-headers-attr check so a bad one is not reported
+  // twice. Empty cells, hidden and aria-hidden cells and
+  // tables, cells whose role overrides their semantics,
+  // and layout tables (role="presentation"/"none") pass.
+  // One finding per headerless data cell.
+  document.querySelectorAll('table').forEach(table => {
+    const tableRole = (table.getAttribute('role') || '')
+      .trim().toLowerCase().split(/\s+/)[0];
+    if (tableRole === 'presentation' ||
+        tableRole === 'none') return;
+    if (!conditionalVisible(table)) return;
+    const rows = [...table.querySelectorAll('tr')]
+      .filter(tr => tr.closest('table') === table);
+    const cells = [];
+    const occupied = new Set();
+    rows.forEach((tr, r) => {
+      let c = 0;
+      [...tr.children]
+        .filter(el => ['th', 'td']
+          .includes(el.tagName.toLowerCase()))
+        .forEach(el => {
+          while (occupied.has(r + ',' + c)) c++;
+          const span = (name, max) => {
+            const n = parseInt(el.getAttribute(name), 10);
+            return Number.isFinite(n) && n > 0
+              ? Math.min(n, max) : 1;
+          };
+          const cell = {el, tag: el.tagName.toLowerCase(),
+            r, c, rowspan: span('rowspan', 65534),
+            colspan: span('colspan', 1000)};
+          for (let dr = 0; dr < cell.rowspan; dr++) {
+            for (let dc = 0; dc < cell.colspan; dc++) {
+              occupied.add((r + dr) + ',' + (c + dc));
+            }
+          }
+          cells.push(cell);
+          c += cell.colspan;
+        });
+    });
+    const rowCount = cells.reduce(
+      (max, cell) => Math.max(max, cell.r + cell.rowspan), 0);
+    const colCount = cells.reduce(
+      (max, cell) => Math.max(max, cell.c + cell.colspan), 0);
+    if (rowCount <= 3 || colCount <= 3) return;
+    const headers = cells.filter(cell => {
+      if (cell.tag !== 'th' || !conditionalVisible(cell.el)) {
+        return false;
+      }
+      const role = (cell.el.getAttribute('role') || '')
+        .trim().toLowerCase().split(/\s+/)[0];
+      return !role || role === 'columnheader' ||
+        role === 'rowheader';
+    });
+    const overlaps = (a, aSpan, b, bSpan) =>
+      a < b + bSpan && b < a + aSpan;
+    cells.filter(cell => cell.tag === 'td').forEach(cell => {
+      if (!conditionalVisible(cell.el)) return;
+      const role = (cell.el.getAttribute('role') || '')
+        .trim().toLowerCase().split(/\s+/)[0];
+      if (role === 'presentation' || role === 'none' ||
+          role === 'columnheader' ||
+          role === 'rowheader') return;
+      if ((cell.el.getAttribute('headers') || '').trim()) {
+        return;
+      }
+      const text = (cell.el.textContent || '').trim();
+      const imgAlt = Array.from(
+        cell.el.querySelectorAll('img'))
+        .some(img => (img.getAttribute('alt') || '').trim());
+      if (!text && !imgAlt) return;
+      const hasHeader = headers.some(head => {
+        const scope = (head.el.getAttribute('scope') || '')
+          .trim().toLowerCase();
+        const lookDown = scope !== 'row' &&
+          scope !== 'rowgroup';
+        const lookAcross = scope !== 'col' &&
+          scope !== 'colgroup';
+        return (lookDown && overlaps(head.c, head.colspan,
+            cell.c, cell.colspan)) ||
+          (lookAcross && overlaps(head.r, head.rowspan,
+            cell.r, cell.rowspan));
+      });
+      if (hasHeader) return;
+      findings.push({type: 'td-has-header',
+        severity: 'major',
+        detail: '<td> in a ' + rowCount + ' by ' + colCount +
+          ' table has no <th> header in its row or column, ' +
+          'so a screen reader announces its value with no ' +
+          'context for what it means; mark the header cells ' +
+          'up as <th> with scope="col" or scope="row", or ' +
+          'point the cell at its headers with a headers ' +
+          'attribute: "' + text.slice(0, 40) + '"',
+        element: 'td', px: 0});
+    });
+  });
   return findings;
 }"""
 

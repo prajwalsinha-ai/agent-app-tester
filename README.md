@@ -1337,6 +1337,22 @@ of an image inside it names it, as do `aria-label`,
 not reported twice. Hidden and `aria-hidden` tabs pass. One
 finding per unnamed tab.
 
+The td-has-header check flags a non-empty `<td>` in a table
+larger than 3 by 3 with no `<th>` in its row or column and no
+`headers` attribute, the axe `td-has-header` rule (WCAG
+1.3.1). In a larger table a value means little on its own, so
+a screen reader reads the row and column headers alongside
+each cell; a headerless cell is announced as a bare value
+with no context, and header cells styled as `<td>` are the
+usual cause. `scope` narrows which cells a header heads
+(`col`/`colgroup` down the column, `row`/`rowgroup` across
+the row), `colspan` and `rowspan` widen it, and a `headers`
+attribute is left to the td-headers-attr check so a bad one
+is not reported twice. Small tables, empty cells, hidden and
+`aria-hidden` cells and tables, cells whose role overrides
+their semantics, and layout tables pass. One finding per
+headerless data cell.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

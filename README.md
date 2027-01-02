@@ -1353,6 +1353,24 @@ is not reported twice. Small tables, empty cells, hidden and
 their semantics, and layout tables pass. One finding per
 headerless data cell.
 
+The link-in-text-block check flags an inline link inside a
+paragraph, list item or table cell that only colour sets apart
+from the words around it, with that colour contrasting under
+3:1 against the surrounding text, the axe `link-in-text-block`
+rule (WCAG 1.4.1, Use of Color). Removing the underline with a
+site-wide `text-decoration: none` is the usual cause: the link
+may contrast well with the background and still be invisible as
+a link to anyone who cannot tell its colour from the text
+colour. An underline or other decoration, a top or bottom
+border, an outline, a background image, a different font
+weight, style, size or family, a background at least 3:1
+against the surrounding background, or link text at least 3:1
+against the surrounding text all pass. Standalone links
+(navigation, buttons, cards, a list item that is only the
+link), image-only links, block-level links, and hidden or
+aria-hidden links are not judged. One finding per colour-only
+link, quoting the contrast against the surrounding text.
+
 `test` exits 1 when a blocker is found, 0 when the run finished clean,
 2 on an error (bad URL, unknown persona, browser failure). Pass
 `--timeout N` to set the per-page load timeout in seconds (default 30):

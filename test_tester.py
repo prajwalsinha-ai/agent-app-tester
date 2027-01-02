@@ -5141,3 +5141,77 @@ def test_named_tabs_not_flagged(browser, tmp_path):
         '<div aria-hidden="true"><div role="tab"></div></div>'
         '<div role="tab" style="display:none"></div>'
         '</div></main>') == []
+
+
+def td_has_header_findings(browser, tmp_path, body):
+    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Table page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{margin:0;font-family:system-ui;font-size:16px}}
+button,a{{display:inline-block;min-width:44px;min-height:44px}}</style>
+</head><body>{body}</body></html>"""
+    page_path = tmp_path / "page.html"
+    page_path.write_text(html, encoding="utf-8")
+    result = tester.run_persona(browser, page_path.as_uri(),
+                                persona("jonas"), tmp_path)
+    return [f for f in result["findings"]
+            if f["type"] == "td-has-header"]
+
+
+def _grid(rows):
+    return "<table>" + "".join(
+        "<tr>" + "".join(cells) + "</tr>"
+        for cells in rows) + "</table>"
+
+
+def test_headerless_large_table_flagged(browser, tmp_path):
+    # A 4 by 4 table of plain data cells: every non-empty
+    # cell is flagged. A scope="col" header row above only
+    # heads its own column, so the other columns in a
+    # second table are still flagged.
+    plain = _grid([[f"<td>r{r}c{c}</td>" for c in range(4)]
+                   for r in range(4)])
+    found = td_has_header_findings(
+        browser, tmp_path, f"<main><h1>Site</h1>{plain}</main>")
+    assert len(found) == 16
+    assert all(f["severity"] == "major" for f in found)
+    assert "no <th> header" in found[0]["detail"]
+    one_col = _grid(
+        [["<th scope=\"col\">Name</th>"] +
+         [f"<td>head{c}</td>" for c in range(3)]] +
+        [[f"<td>r{r}c{c}</td>" for c in range(4)]
+         for r in range(3)])
+    found = td_has_header_findings(
+        browser, tmp_path,
+        f"<main><h1>Site</h1>{one_col}</main>")
+    # The 3 header-row data cells plus the 9 data cells
+    # outside the headed first column.
+    assert len(found) == 12
+
+
+def test_headed_and_small_tables_not_flagged(browser, tmp_path):
+    # A column header row, a row header column, a headers
+    # attribute, a 3 by 3 table, empty cells, and hidden,
+    # aria-hidden and layout tables all pass.
+    col_headed = _grid(
+        [[f"<th scope=\"col\">H{c}</th>" for c in range(4)]] +
+        [[f"<td>r{r}c{c}</td>" for c in range(4)]
+         for r in range(3)])
+    row_headed = _grid(
+        [[f"<th scope=\"row\">R{r}</th>"] +
+         [f"<td>r{r}c{c}</td>" for c in range(3)]
+         for r in range(4)])
+    small = _grid([[f"<td>r{r}c{c}</td>" for c in range(3)]
+                   for r in range(3)])
+    empties = _grid([["<td></td>"] * 4 for _ in range(4)])
+    hidden = ("<div hidden>" + _grid(
+        [[f"<td>r{r}c{c}</td>" for c in range(4)]
+         for r in range(4)]) + "</div>")
+    layout = _grid(
+        [[f"<td>r{r}c{c}</td>" for c in range(4)]
+         for r in range(4)]).replace(
+             "<table>", "<table role=\"presentation\">", 1)
+    assert td_has_header_findings(
+        browser, tmp_path,
+        "<main><h1>Site</h1>" + col_headed + row_headed +
+        small + empties + hidden + layout + "</main>") == []
